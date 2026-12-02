@@ -9,7 +9,9 @@ import {
   createGame,
   failTurn,
   pickWord,
+  placeTeam,
   revealWord,
+  resumePlacedTeams,
   winTurn,
   type GameState,
 } from "@/lib/engine";
@@ -47,6 +49,9 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [showCanvas, setShowCanvas] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  /** "thisisunsafe" placement mode: index of the next team to place. */
+  const [placing, setPlacing] = useState<number | null>(null);
 
   // Ref mirrors so callbacks never act on stale state (synced post-render).
   const gameRef = useRef<GameState | null>(null);
@@ -101,6 +106,11 @@ export default function Home() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast((cur) => (cur === message ? null : cur)), 2500);
+  }, []);
 
   // Resume on load: solo game from localStorage, else room rejoin.
   // Deferred off the effect body (reads external stores once after mount).
@@ -165,6 +175,16 @@ export default function Home() {
         setScreen("game");
         setRoomError(null);
         persist(state, { mode: "room", roomCode: code });
+        // Copy the card link right away and tell the user (toast).
+        const link = `${window.location.origin}/card?code=${code}`;
+        const st = t(result.lang);
+        try {
+          if (navigator.clipboard == null) throw new Error("clipboard unavailable");
+          await navigator.clipboard.writeText(link);
+          showToast(st.room.copied);
+        } catch {
+          showToast(st.room.copyFailed);
+        }
       } catch {
         setRoomError("generic");
       }
@@ -226,6 +246,32 @@ export default function Home() {
     });
   }, [mutate]);
 
+  // "thisisunsafe" (Chrome-style): open manual team placement to resume an
+  // in-progress physical play. Active on the game screen while playing.
+  useEffect(() => {
+    let buffer = "";
+    function onKey(e: KeyboardEvent) {
+      if (e.key.length !== 1) return;
+      buffer = (buffer + e.key.toLowerCase()).slice(-16);
+      if (!buffer.includes("thisisunsafe")) return;
+      buffer = "";
+      if (gameRef.current != null && gameRef.current.phase === "playing") setPlacing(0);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function placeNextTeam(square: number) {
+    if (placing == null || game == null) return;
+    const next = placing;
+    const last = next + 1 >= game.teams.length;
+    mutate((st) => {
+      placeTeam(st, next, square);
+      if (last) resumePlacedTeams(st);
+    });
+    setPlacing(last ? null : next + 1);
+  }
+
   function copyJoinUrl() {
     if (roomCode == null) return;
     const url = `${window.location.origin}/card?code=${roomCode}`;
@@ -235,11 +281,22 @@ export default function Home() {
     });
   }
 
+  const toastEl =
+    toast != null ? (
+      <div
+        role="status"
+        className="fixed inset-x-4 bottom-4 z-40 rounded-xl border border-white/15 bg-black/90 px-4 py-3 text-center text-sm font-medium text-white shadow-2xl backdrop-blur"
+      >
+        {toast}
+      </div>
+    ) : null;
+
   if (screen === "setup") {
     return (
       <>
         <SetupScreen initialLang={lang} onStart={startGame} />
         {roomError != null && <RoomErrorBanner kind={roomError} onDismiss={() => setRoomError(null)} />}
+        {toastEl}
       </>
     );
   }
@@ -288,7 +345,7 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       {mode === "room" && roomCode != null && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 bg-black/80 px-3 py-2.5 text-sm backdrop-blur">
           <span className="text-zinc-400">
             {s.room.code}: <span className="font-bold tracking-widest text-white">{roomCode}</span>
           </span>
@@ -312,19 +369,41 @@ export default function Home() {
           </a>
         </div>
       )}
-      <TurnScreen
-        key={game.turnNumber}
-        state={game}
-        lang={lang}
-        mode={mode}
-        showCanvas={showCanvas}
-        onRoll={onRoll}
-        onWin={onWin}
-        onFail={onFail}
-        onPick={onPick}
-        onRevealSolo={onRevealSolo}
-        onChangeWordSolo={onChangeWordSolo}
-      />
+      {placing == null && (
+        <TurnScreen
+          key={game.turnNumber}
+          state={game}
+          lang={lang}
+          mode={mode}
+          showCanvas={showCanvas}
+          onRoll={onRoll}
+          onWin={onWin}
+          onFail={onFail}
+          onPick={onPick}
+          onRevealSolo={onRevealSolo}
+          onChangeWordSolo={onChangeWordSolo}
+        />
+      )}
+      {placing != null && game.phase === "playing" && (
+        <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 overflow-auto bg-black/95 p-4 text-center">
+          <span className="eyebrow">{s.cheat.title}</span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-lg font-semibold text-white">
+            <span
+              className="h-4 w-4 rounded-full border-2 border-white shadow"
+              style={{ backgroundColor: game.teams[placing].color }}
+            />
+            {game.teams[placing].name}
+          </span>
+          <p className="text-sm text-zinc-300">{s.cheat.tapSquare.replace("{name}", game.teams[placing].name)}</p>
+          <Board teams={game.teams} lang={lang} onSquareClick={placeNextTeam} />
+          <button
+            onClick={() => setPlacing(null)}
+            className="cursor-pointer rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
+          >
+            {s.cheat.cancel}
+          </button>
+        </div>
+      )}
       <button
         onClick={() => setConfirmEnd(true)}
         className="fixed bottom-3 right-3 z-20 cursor-pointer rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-semibold text-zinc-400 backdrop-blur transition hover:border-white/40 hover:text-white"
@@ -359,6 +438,7 @@ export default function Home() {
           </div>
         </div>
       )}
+      {toastEl}
     </div>
   );
 }

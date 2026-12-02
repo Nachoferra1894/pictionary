@@ -11,6 +11,8 @@ interface CardView {
   lang: Lang;
   phase: "playing" | "finished" | null;
   turnNumber: number | null;
+  /** True while the turn is awaiting the opening roll — no word is shown. */
+  awaitRoll: boolean;
   word: string | null;
   category: "personPlaceAnimal" | "object" | "action" | "difficult" | "allPlay" | null;
   finishAP: boolean;
@@ -150,7 +152,13 @@ function CardClient() {
           <p className="text-sm text-zinc-500">
             {s.card.joined}: <span className="font-mono font-bold tracking-widest text-zinc-300">{room.code}</span>
           </p>
-          {view?.category != null && (
+          {view?.awaitRoll ? (
+            <h1 className="animate-pulse text-3xl font-black tracking-tight uppercase text-zinc-400">
+              {s.card.rolling}
+            </h1>
+          ) : (
+            <>
+              {view?.category != null && (
             <span
               className="inline-flex items-center rounded-full px-4 py-1 text-xs font-bold tracking-widest uppercase text-black/80"
               style={{
@@ -188,6 +196,8 @@ function CardClient() {
             >
               {s.card.change}
             </button>
+          )}
+            </>
           )}
         </>
       )}

@@ -69,18 +69,23 @@ export async function GET(request: Request, ctx: RouteContext<"/api/room/[code]"
   const role = new URL(request.url).searchParams.get("role") ?? "game";
   if (role === "card") {
     const state = record.state;
+    const turn = state?.turn ?? null;
+    // The word is only visible while the turn is actually being drawn; while
+    // the dice are being rolled (or no turn is assigned) the card says so.
+    const turnActive = turn != null && turn.phase !== "await-roll";
     const drawerTeam =
-      state != null && state.turn.drawerTeam != null ? state.teams[state.turn.drawerTeam] : null;
+      turn?.drawerTeam != null && state != null ? state.teams[turn.drawerTeam] : null;
     return Response.json({
       code: record.code,
       lang: record.lang,
       phase: state?.phase ?? null,
       turnNumber: state?.turnNumber ?? null,
-      word: record.currentWord?.word ?? null,
-      category: record.currentWord?.category ?? null,
-      finishAP: state?.turn.finishAP ?? false,
+      awaitRoll: turn?.phase === "await-roll",
+      word: turnActive ? record.currentWord?.word ?? null : null,
+      category: turnActive ? record.currentWord?.category ?? null : null,
+      finishAP: turnActive ? turn.finishAP : false,
       drawerTeamName: drawerTeam?.name ?? null,
-      drawerPlayer: state?.turn.drawerPlayer ?? null,
+      drawerPlayer: turn?.drawerPlayer ?? null,
     });
   }
   // role=game (default): state carries no word by construction; redact anyway.

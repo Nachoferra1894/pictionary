@@ -17,7 +17,9 @@ import {
   endGame,
   failTurn,
   pickWord,
+  placeTeam,
   revealWord,
+  resumePlacedTeams,
   rollDice,
   winTurn,
   type GameConfig,
@@ -396,6 +398,47 @@ describe("max consecutive wins cap", () => {
     const state = twoTeams({ maxConsecutiveWins: null });
     win(state);
     expect(state.turn.team).toBe(0);
+  });
+});
+
+describe("manual placement (resume)", () => {
+  it("places teams and re-derives the current turn without advancing the turn number", () => {
+    const state = twoTeams({ diceCount: 1, salida: true });
+    fail(state); // team 1's turn next
+    const turnNumber = state.turnNumber;
+    placeTeam(state, 0, 10);
+    placeTeam(state, 1, 20);
+    resumePlacedTeams(state);
+    expect(state.turnNumber).toBe(turnNumber);
+    expect(state.teams[0].position).toBe(10);
+    expect(state.teams[1].position).toBe(20);
+    expect(state.currentTeam).toBe(1);
+    expect(state.turn.team).toBe(1);
+    expect(state.turn.phase).toBe("await-roll"); // resumed play: rolls apply
+  });
+
+  it("salida prison still applies to a resumed team that lost its last turn", () => {
+    const state = twoTeams({ diceCount: 1, salida: true });
+    fail(state); // team 0 loses turn 1 → imprisoned; team 1's turn
+    win(state); // team 1 draws its standing square, wins, keeps the turn
+    applyRoll(state, [1]); // team 1 moves to square 1
+    fail(state); // team 1 loses → also imprisoned; team 0's prison turn
+    placeTeam(state, 0, 7);
+    placeTeam(state, 1, 3);
+    resumePlacedTeams(state);
+    expect(state.teams[0].position).toBe(7);
+    expect(state.teams[1].position).toBe(3);
+    expect(state.turn.team).toBe(0);
+    expect(state.turn.phase).toBe("await-draw-outcome");
+    expect(state.turn.square).toBe(7); // team 0 draws its new square (prison)
+  });
+
+  it("rejects invalid teams and squares", () => {
+    const state = twoTeams();
+    expect(() => placeTeam(state, 2, 0)).toThrow(GameError);
+    expect(() => placeTeam(state, -1, 0)).toThrow(GameError);
+    expect(() => placeTeam(state, 0, -1)).toThrow(GameError);
+    expect(() => placeTeam(state, 0, FINISH_INDEX + 1)).toThrow(GameError);
   });
 });
 

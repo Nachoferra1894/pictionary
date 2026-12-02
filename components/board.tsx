@@ -34,7 +34,16 @@ function pawnsBySquare(teams: TeamState[]): Map<number, { team: TeamState; idx: 
   return map;
 }
 
-export function Board({ teams, lang }: { teams: TeamState[]; lang: Lang }) {
+export function Board({
+  teams,
+  lang,
+  onSquareClick,
+}: {
+  teams: TeamState[];
+  lang: Lang;
+  /** Placement mode: squares become tappable buttons. */
+  onSquareClick?: (square: number) => void;
+}) {
   const s = t(lang);
   const pawns = pawnsBySquare(teams);
 
@@ -46,21 +55,13 @@ export function Board({ teams, lang }: { teams: TeamState[]; lang: Lang }) {
         gridTemplateColumns: `repeat(${BOARD_SIZE}, 1fr)`,
         gridTemplateRows: `repeat(${BOARD_SIZE}, 1fr)`,
       }}
-      role="img"
+      role={onSquareClick == null ? "img" : "group"}
       aria-label={s.appName}
     >
       {BOARD.map((sq) => {
         const here = pawns.get(sq.index) ?? [];
-        return (
-          <div
-            key={sq.index}
-            className="relative flex items-center justify-center border border-black/20"
-            style={{
-              gridColumn: sq.col + 1,
-              gridRow: sq.row + 1,
-              backgroundColor: CATEGORY_COLORS[sq.category],
-            }}
-          >
+        const content = (
+          <>
             <span
               className={`font-bold text-black/80 ${sq.category === "allPlay" ? "text-[9px] sm:text-sm" : "text-[10px] sm:text-base"}`}
             >
@@ -88,7 +89,27 @@ export function Board({ teams, lang }: { teams: TeamState[]; lang: Lang }) {
                 ))}
               </div>
             )}
+          </>
+        );
+        const style = {
+          gridColumn: sq.col + 1,
+          gridRow: sq.row + 1,
+          backgroundColor: CATEGORY_COLORS[sq.category],
+        };
+        return onSquareClick == null ? (
+          <div key={sq.index} className="relative flex items-center justify-center border border-black/20" style={style}>
+            {content}
           </div>
+        ) : (
+          <button
+            key={sq.index}
+            type="button"
+            onClick={() => onSquareClick(sq.index)}
+            className="relative flex cursor-pointer items-center justify-center border border-black/20 transition hover:brightness-110 active:scale-95"
+            style={style}
+          >
+            {content}
+          </button>
         );
       })}
     </div>

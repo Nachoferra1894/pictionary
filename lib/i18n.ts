@@ -83,6 +83,7 @@ export interface Strings {
     joinButton: string;
     codeLabel: string;
     waiting: string;
+    rolling: string;
     roomEnded: string;
   };
   end: {
@@ -99,9 +100,15 @@ export interface Strings {
     joinUrl: string;
     copy: string;
     copied: string;
+    copyFailed: string;
     openCard: string;
     notFound: string;
     unavailable: string;
+  };
+  cheat: {
+    title: string;
+    tapSquare: string;
+    cancel: string;
   };
 }
 
@@ -183,6 +190,7 @@ const es: Strings = {
     joinButton: "Unirse",
     codeLabel: "Código de sala",
     waiting: "Esperando la palabra…",
+    rolling: "¡Tiran el dado!",
     roomEnded: "La partida terminó",
   },
   end: {
@@ -199,9 +207,15 @@ const es: Strings = {
     joinUrl: "Enlace para la tarjeta",
     copy: "Copiar enlace",
     copied: "¡Copiado!",
+    copyFailed: "No se pudo copiar: comparte el enlace de arriba",
     openCard: "Abrir tarjeta",
     notFound: "Sala no encontrada",
     unavailable: "Las salas requieren configurar el almacenamiento (KV).",
+  },
+  cheat: {
+    title: "Colocar equipos",
+    tapSquare: "Toca la casilla donde está {name}",
+    cancel: "Cancelar",
   },
 };
 
@@ -283,6 +297,7 @@ const en: Strings = {
     joinButton: "Join",
     codeLabel: "Room code",
     waiting: "Waiting for the word…",
+    rolling: "They're rolling the dice!",
     roomEnded: "The game has ended",
   },
   end: {
@@ -299,9 +314,15 @@ const en: Strings = {
     joinUrl: "Card link",
     copy: "Copy link",
     copied: "Copied!",
+    copyFailed: "Couldn't copy — share the link above",
     openCard: "Open card",
     notFound: "Room not found",
     unavailable: "Rooms require storage (KV) configuration.",
+  },
+  cheat: {
+    title: "Place teams",
+    tapSquare: "Tap the square where {name} stands",
+    cancel: "Cancel",
   },
 };
 

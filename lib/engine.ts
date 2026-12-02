@@ -423,6 +423,32 @@ export function endGame(state: GameState): void {
 }
 
 /**
+ * Rescue for resuming an in-progress physical play: manually place a team on
+ * an arbitrary square (the "thisisunsafe" placement mode).
+ */
+export function placeTeam(state: GameState, teamIdx: number, square: number): void {
+  assertPlaying(state);
+  if (!Number.isInteger(teamIdx) || teamIdx < 0 || teamIdx >= state.teams.length) {
+    throw new GameError("Invalid team");
+  }
+  if (!Number.isInteger(square) || square < START_INDEX || square > FINISH_INDEX) {
+    throw new GameError("Invalid square");
+  }
+  state.teams[teamIdx].position = square;
+}
+
+/**
+ * After manual placement: every team counts as mid-play (rolls apply from
+ * now on) and the current turn is re-derived from the current team's new
+ * position, without advancing the turn number.
+ */
+export function resumePlacedTeams(state: GameState): void {
+  assertPlaying(state);
+  for (const team of state.teams) team.hasPlayed = true;
+  startTurnFor(state, state.currentTeam);
+}
+
+/**
  * Pick a random word for `category`, preferring words not yet used this game.
  * Randomness is injected for testability.
  */
