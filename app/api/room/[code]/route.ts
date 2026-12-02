@@ -10,7 +10,7 @@ import {
   type RoomRecord,
 } from "@/lib/room";
 import { BOARD, type Category } from "@/lib/board";
-import type { GameState } from "@/lib/engine";
+import { STATE_VERSION, type GameState } from "@/lib/engine";
 
 function notFound() {
   return Response.json({ error: "notFound" }, { status: 404 });
@@ -28,7 +28,7 @@ function invalidBody() {
 function isValidState(state: unknown): state is GameState {
   if (state == null || typeof state !== "object") return false;
   const s = state as GameState;
-  if (s.version !== 1) return false;
+  if (s.version !== STATE_VERSION) return false;
   if (s.phase !== "playing" && s.phase !== "finished") return false;
   if (!Array.isArray(s.teams) || s.teams.length < 2 || s.teams.length > 4) return false;
   if (typeof s.turnNumber !== "number" || !Number.isInteger(s.turnNumber)) return false;

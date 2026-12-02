@@ -69,7 +69,11 @@ export default function Home() {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ state, lang: langRef.current }),
-        }).catch(() => undefined);
+        })
+          .then((res) => {
+            if (!res.ok) console.warn("Room sync failed:", res.status);
+          })
+          .catch(() => undefined);
       } else {
         saveSoloGame(state);
       }
