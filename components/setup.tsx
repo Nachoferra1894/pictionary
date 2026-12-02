@@ -18,7 +18,7 @@ export interface SetupResult {
   teams: TeamState[];
   lang: Lang;
   mode: "solo" | "room";
-  showBoard: boolean;
+  showCanvas: boolean;
 }
 
 const CATEGORY_STRIP = ["#ffe600", "#7c86c6", "#f2b56b", "#36b373", "#f4501e"];
@@ -110,7 +110,7 @@ export function SetupScreen({ initialLang, onStart }: { initialLang: Lang; onSta
   const [infiniteCap, setInfiniteCap] = useState(true);
   const [maxConsecutiveWins, setMaxConsecutiveWins] = useState(3);
   const [salida, setSalida] = useState(true);
-  const [showBoard, setShowBoard] = useState(false);
+  const [showCanvas, setShowCanvas] = useState(false);
 
   const config: GameConfig = {
     diceCount,
@@ -156,7 +156,7 @@ export function SetupScreen({ initialLang, onStart }: { initialLang: Lang; onSta
       lostLastTurn: false,
       hasPlayed: false,
     }));
-    onStart({ config, teams, lang, mode, showBoard });
+    onStart({ config, teams, lang, mode, showCanvas });
   }
 
   const inputClass =
@@ -403,7 +403,7 @@ export function SetupScreen({ initialLang, onStart }: { initialLang: Lang; onSta
               label={salida ? st.setup.salidaOn : st.setup.salidaOff}
             />
           </div>
-          <Toggle checked={showBoard} onChange={setShowBoard} label={st.setup.showBoard} />
+          <Toggle checked={showCanvas} onChange={setShowCanvas} label={st.setup.showCanvas} />
         </div>
       </details>
 

@@ -38,7 +38,7 @@ export interface Strings {
     advanced: string;
     start: string;
     invalid: string;
-    showBoard: string;
+    showCanvas: string;
   };
   board: {
     start: string;
@@ -138,7 +138,7 @@ const es: Strings = {
     advanced: "Opciones avanzadas",
     start: "Empezar a jugar",
     invalid: "Revisa los valores: equipos 2–4, tiempo 15–300 s.",
-    showBoard: "Mostrar el tablero en pantalla",
+    showCanvas: "Mostrar lienzo para dibujar",
   },
   board: {
     start: "SALIDA",
@@ -238,7 +238,7 @@ const en: Strings = {
     advanced: "Advanced options",
     start: "Start game",
     invalid: "Check the values: teams 2–4, time 15–300 s.",
-    showBoard: "Show the board on screen",
+    showCanvas: "Show the drawing canvas",
   },
   board: {
     start: "START",

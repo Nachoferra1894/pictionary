@@ -87,7 +87,7 @@ export function clearRoomRef(): void {
 /** UI preferences, kept across games. */
 export interface Prefs {
   lang: "es" | "en";
-  showBoard: boolean;
+  showCanvas: boolean;
 }
 
 const PREFS_KEY = `pictionary:v${STATE_VERSION}:prefs`;
@@ -104,7 +104,7 @@ export function loadPrefs(): Prefs | null {
     if (raw == null) return null;
     const parsed = JSON.parse(raw) as Prefs;
     if (parsed?.lang !== "es" && parsed?.lang !== "en") return null;
-    return { lang: parsed.lang, showBoard: parsed.showBoard === true };
+    return { lang: parsed.lang, showCanvas: parsed.showCanvas === true };
   } catch {
     return null;
   }

@@ -14,11 +14,11 @@ const PIPS: Record<number, number[]> = {
 
 function Die({ value }: { value: number }) {
   return (
-    <div className="grid h-12 w-12 grid-cols-3 grid-rows-3 gap-1 rounded-lg bg-white p-2 shadow dark:bg-zinc-100">
+    <div className="grid h-14 w-14 grid-cols-3 grid-rows-3 gap-1 rounded-xl bg-white p-2.5 shadow-[0_10px_40px_rgba(255,255,255,0.15)] sm:h-16 sm:w-16">
       {Array.from({ length: 9 }, (_, i) => (
         <span
           key={i}
-          className={`rounded-full ${(PIPS[value] ?? []).includes(i) ? "bg-zinc-900" : "bg-transparent"}`}
+          className={`rounded-full ${(PIPS[value] ?? []).includes(i) ? "bg-black" : "bg-transparent"}`}
         />
       ))}
     </div>

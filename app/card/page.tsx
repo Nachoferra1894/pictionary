@@ -98,8 +98,13 @@ function CardClient() {
   if (room == null) {
     const s = t("es");
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-        <h1 className="text-2xl font-bold">{s.card.joinTitle}</h1>
+      <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="eyebrow">{s.card.title}</span>
+          <h1 className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-3xl font-black tracking-tight text-transparent uppercase">
+            {s.card.joinTitle}
+          </h1>
+        </div>
         <div className="flex gap-2">
           <input
             value={joinInput}
@@ -108,13 +113,13 @@ function CardClient() {
             inputMode="text"
             autoCapitalize="characters"
             placeholder="A1B2"
-            className="w-32 rounded border border-zinc-300 px-3 py-2 text-center text-xl tracking-widest uppercase"
+            className="w-36 rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-center font-mono text-xl tracking-widest text-white uppercase outline-none transition placeholder:text-zinc-600 focus:border-white/40 focus:bg-white/10"
             aria-label={s.card.codeLabel}
           />
           <button
             onClick={join}
             disabled={!isValidCode(joinInput.trim().toUpperCase())}
-            className="rounded bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-40"
+            className="cta cursor-pointer rounded-xl px-5 py-3 text-sm font-extrabold tracking-wide uppercase transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
           >
             {s.card.joinButton}
           </button>
@@ -137,29 +142,43 @@ function CardClient() {
       ) : (
         <>
           <p className="text-sm text-zinc-500">
-            {s.card.joined}: {room.code}
+            {s.card.joined}: <span className="font-mono font-bold tracking-widest text-zinc-300">{room.code}</span>
           </p>
           {view?.category != null && (
-            <p className="rounded-full bg-zinc-200 px-4 py-1 text-sm font-medium dark:bg-zinc-700">
+            <span
+              className="inline-flex items-center rounded-full px-4 py-1 text-xs font-bold tracking-widest uppercase text-black/80"
+              style={{
+                backgroundColor:
+                  view.category === "personPlaceAnimal"
+                    ? "#ffe600"
+                    : view.category === "object"
+                      ? "#7c86c6"
+                      : view.category === "action"
+                        ? "#f2b56b"
+                        : view.category === "difficult"
+                          ? "#36b373"
+                          : "#f4501e",
+              }}
+            >
               {view.finishAP ? `${s.turn.allPlay} · ` : ""}
               {s.categories[view.category]}
-            </p>
+            </span>
           )}
           {view?.word != null ? (
-            <h1 className="text-4xl font-bold break-words sm:text-5xl">{view.word}</h1>
+            <h1 className="max-w-full break-words text-5xl font-black tracking-tight uppercase sm:text-6xl">{view.word}</h1>
           ) : (
-            <h1 className="text-2xl text-zinc-500">{s.card.waiting}</h1>
+            <h1 className="animate-pulse text-2xl font-semibold text-zinc-500">{s.card.waiting}</h1>
           )}
           {drawer != null && (
-            <p className="text-lg">
-              {s.turn.drawer}: <span className="font-semibold">{drawer}</span>
+            <p className="text-lg text-zinc-300">
+              {s.turn.drawer}: <span className="font-semibold text-white">{drawer}</span>
             </p>
           )}
           {view?.word != null && (
             <button
               onClick={() => setConfirming(true)}
               disabled={changing}
-              className="rounded border border-zinc-400 px-4 py-2 font-medium disabled:opacity-40"
+              className="cursor-pointer rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white disabled:opacity-40"
             >
               {s.card.change}
             </button>
@@ -169,23 +188,23 @@ function CardClient() {
 
       {confirming && (
         <div
-          className="fixed inset-0 z-10 flex items-center justify-center bg-black/50 p-6"
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-xs rounded-lg bg-white p-6 text-center dark:bg-zinc-800">
-            <p className="mb-4">{s.turn.changeWordConfirm}</p>
+          <div className="panel w-full max-w-xs p-6 text-center shadow-2xl">
+            <p className="mb-4 text-white">{s.turn.changeWordConfirm}</p>
             <div className="flex justify-center gap-3">
               <button
                 onClick={() => setConfirming(false)}
-                className="rounded border border-zinc-400 px-4 py-2"
+                className="cursor-pointer rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
               >
                 {s.turn.changeWordNo}
               </button>
               <button
                 onClick={changeWord}
                 disabled={changing}
-                className="rounded bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+                className="cta cursor-pointer rounded-xl px-4 py-2 text-sm font-bold uppercase tracking-wide disabled:opacity-40"
               >
                 {s.turn.changeWordYes}
               </button>

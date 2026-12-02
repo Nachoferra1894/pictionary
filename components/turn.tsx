@@ -12,8 +12,9 @@ export interface TurnScreenProps {
   state: GameState;
   lang: Lang;
   mode: "solo" | "room";
-  /** Show the board during play (setup toggle, default off). */
-  showBoard: boolean;
+  /** Show the drawing canvas during play (setup toggle, default off —
+   * the board itself is always visible; many groups draw on paper). */
+  showCanvas: boolean;
   /** Apply the turn-opening roll; the team moves and draws where it lands. */
   onRoll: (values: number[]) => void;
   /** The current team won; it keeps the turn. */
@@ -65,7 +66,7 @@ function TeamChip({ name, color, size = "md" }: { name: string; color: string; s
 }
 
 export function TurnScreen(props: TurnScreenProps) {
-  const { state, lang, mode, showBoard } = props;
+  const { state, lang, mode } = props;
   const s = t(lang);
   const turn = state.turn;
   const team = state.teams[turn.team];
@@ -112,7 +113,7 @@ export function TurnScreen(props: TurnScreenProps) {
     const drawer = turn.drawerPlayer ?? state.teams[turn.drawerTeam].name;
     return (
       <main className="relative mx-auto flex min-h-screen w-full max-w-2xl flex-col items-center justify-center gap-4 p-4 text-center">
-        {showBoard && <Board teams={state.teams} lang={lang} />}
+        <Board teams={state.teams} lang={lang} />
         <div className="flex flex-col items-center gap-3">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="eyebrow">
@@ -224,7 +225,7 @@ export function TurnScreen(props: TurnScreenProps) {
   return <ActiveTurn {...props} />;
 }
 
-function ActiveTurn({ state, lang, mode, showBoard, onWin, onFail, onPick }: TurnScreenProps) {
+function ActiveTurn({ state, lang, mode, showCanvas, onWin, onFail, onPick }: TurnScreenProps) {
   const s = t(lang);
   const turn = state.turn;
   const team = state.teams[turn.team];
@@ -254,7 +255,7 @@ function ActiveTurn({ state, lang, mode, showBoard, onWin, onFail, onPick }: Tur
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-3 p-4">
-      {showBoard && <Board teams={state.teams} lang={lang} />}
+      <Board teams={state.teams} lang={lang} />
       <header className="flex flex-wrap items-center justify-between gap-2">
         <TeamChip name={`${s.turn.yourTurn}: ${team.name}`} color={team.color} />
         <span
@@ -286,7 +287,7 @@ function ActiveTurn({ state, lang, mode, showBoard, onWin, onFail, onPick }: Tur
         </p>
       )}
 
-      <DrawCanvas lang={lang} />
+      {showCanvas && <DrawCanvas lang={lang} />}
 
       {turn.phase === "await-draw-outcome" ? (
         <div className="flex gap-3">

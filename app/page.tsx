@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import esBank from "../data/categories_spanish.json";
-import enBank from "../data/categories.json";
 import type { Category } from "@/lib/board";
 import {
   allPlayPick,
@@ -30,10 +28,14 @@ import { Board } from "@/components/board";
 import { SetupScreen, type SetupResult } from "@/components/setup";
 import { TurnScreen } from "@/components/turn";
 
-const BANKS: Record<Lang, Record<Category, string[]>> = {
-  es: esBank as Record<Category, string[]>,
-  en: enBank as Record<Category, string[]>,
+const BANK_LOADERS: Record<Lang, Promise<Record<Category, string[]>>> = {
+  es: import("@/lib/words").then((m) => m.getBank("es")),
+  en: import("@/lib/words").then((m) => m.getBank("en")),
 };
+
+function loadBank(lang: Lang): Promise<Record<Category, string[]>> {
+  return BANK_LOADERS[lang];
+}
 
 export default function Home() {
   const [screen, setScreen] = useState<"setup" | "game">("setup");
@@ -43,7 +45,7 @@ export default function Home() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [roomError, setRoomError] = useState<"unavailable" | "generic" | null>(null);
   const [copied, setCopied] = useState(false);
-  const [showBoard, setShowBoard] = useState(false);
+  const [showCanvas, setShowCanvas] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   // Ref mirrors so callbacks never act on stale state (synced post-render).
@@ -96,7 +98,7 @@ export default function Home() {
       const prefs = loadPrefs();
       if (prefs) {
         setLang(prefs.lang);
-        setShowBoard(prefs.showBoard);
+        setShowCanvas(prefs.showCanvas);
       }
       const solo = loadSoloGame();
       if (solo != null) {
@@ -129,8 +131,8 @@ export default function Home() {
 
   async function startGame(result: SetupResult) {
     setLang(result.lang);
-    setShowBoard(result.showBoard);
-    savePrefs({ lang: result.lang, showBoard: result.showBoard });
+    setShowCanvas(result.showCanvas);
+    savePrefs({ lang: result.lang, showCanvas: result.showCanvas });
     if (result.mode === "room") {
       try {
         const res = await fetch("/api/room", {
@@ -189,21 +191,24 @@ export default function Home() {
   const onFail = useCallback(() => mutate((s) => failTurn(s)), [mutate]);
   const onPick = useCallback((winner: number | null) => mutate((s) => allPlayPick(s, winner)), [mutate]);
   /** Solo: reveal the word for this turn if it is not on the device yet. */
-  const onRevealSolo = useCallback(() => {
+  const onRevealSolo = useCallback(async () => {
     if (gameRef.current?.turn.word != null) return; // already revealed (resume)
+    const category = gameRef.current?.turn.category;
+    if (category == null) return;
+    const bank = await loadBank(langRef.current); // lazy: keeps / light
     mutate((s) => {
-      const category = s.turn.category;
-      if (category == null) return;
-      const word = pickWord(BANKS[langRef.current], category, s.usedWords);
-      revealWord(s, word);
+      if (s.turn.category == null || s.turn.word != null) return;
+      revealWord(s, pickWord(bank, category, s.usedWords));
     });
   }, [mutate]);
   /** Solo: change the word (confirm dialog); same category, unused preferred. */
-  const onChangeWordSolo = useCallback(() => {
+  const onChangeWordSolo = useCallback(async () => {
+    const category = gameRef.current?.turn.category;
+    if (category == null || gameRef.current?.turn.word == null) return;
+    const bank = await loadBank(langRef.current);
     mutate((s) => {
-      const category = s.turn.category;
-      if (category == null || s.turn.word == null) return;
-      changeWord(s, pickWord(BANKS[langRef.current], category, s.usedWords), category);
+      if (s.turn.category == null || s.turn.word == null) return;
+      changeWord(s, pickWord(bank, s.turn.category, s.usedWords), s.turn.category);
     });
   }, [mutate]);
 
@@ -255,7 +260,7 @@ export default function Home() {
             </p>
           )}
         </div>
-        {showBoard && <Board teams={game.teams} lang={lang} />}
+        <Board teams={game.teams} lang={lang} />
         <button
           onClick={endGame}
           className="cta cursor-pointer rounded-2xl px-10 py-4 text-lg font-extrabold tracking-wide uppercase transition-transform active:scale-[0.98]"
@@ -298,7 +303,7 @@ export default function Home() {
         state={game}
         lang={lang}
         mode={mode}
-        showBoard={showBoard}
+        showCanvas={showCanvas}
         onRoll={onRoll}
         onWin={onWin}
         onFail={onFail}

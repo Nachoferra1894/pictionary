@@ -126,39 +126,54 @@ export function DrawCanvas({ lang }: { lang: Lang }) {
               setErasing(false);
             }}
             aria-label={`#${c}`}
-            className={`h-7 w-7 rounded-full border-2 ${color === c && !erasing ? "border-zinc-900 dark:border-white" : "border-transparent"}`}
+            aria-pressed={color === c && !erasing}
+            className={`h-8 w-8 cursor-pointer rounded-full border-2 transition ${
+              color === c && !erasing
+                ? "scale-110 border-white shadow-[0_0_12px_rgba(255,255,255,0.35)]"
+                : "border-white/20 hover:border-white/60"
+            }`}
             style={{ backgroundColor: c }}
           />
         ))}
-        <span className="mx-1 h-6 w-px bg-zinc-300 dark:bg-zinc-600" />
+        <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
         {SIZES.map((sz) => (
           <button
             key={sz}
             onClick={() => setSize(sz)}
             aria-label={`${sz}`}
-            className={`flex h-7 w-7 items-center justify-center rounded-full border ${size === sz && !erasing ? "border-zinc-900 dark:border-white" : "border-zinc-300 dark:border-zinc-600"}`}
+            aria-pressed={size === sz && !erasing}
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition ${
+              size === sz && !erasing
+                ? "border-white bg-white/10 shadow-[0_0_12px_rgba(255,255,255,0.25)]"
+                : "border-white/15 hover:border-white/50"
+            }`}
           >
-            <span className="block rounded-full bg-zinc-800 dark:bg-zinc-200" style={{ width: sz / 2 + 3, height: sz / 2 + 3 }} />
+            <span className="block rounded-full bg-zinc-200" style={{ width: sz / 2 + 3, height: sz / 2 + 3 }} />
           </button>
         ))}
-        <span className="mx-1 h-6 w-px bg-zinc-300 dark:bg-zinc-600" />
+        <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
         <button
           onClick={() => setErasing(!erasing)}
-          className={`rounded border px-2 py-1 text-sm ${erasing ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-300 dark:border-zinc-600"}`}
+          aria-pressed={erasing}
+          className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            erasing
+              ? "border-white bg-white text-black shadow-[0_0_12px_rgba(255,255,255,0.25)]"
+              : "border-white/15 text-zinc-300 hover:border-white/50 hover:text-white"
+          }`}
         >
           {s.turn.eraser}
         </button>
         <button
           onClick={undo}
           disabled={strokeCount === 0}
-          className="rounded border border-zinc-300 px-2 py-1 text-sm disabled:opacity-40 dark:border-zinc-600"
+          className="cursor-pointer rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-white/50 hover:text-white disabled:opacity-40"
         >
           {s.turn.undo}
         </button>
         <button
           onClick={clear}
           disabled={strokeCount === 0}
-          className="rounded border border-zinc-300 px-2 py-1 text-sm disabled:opacity-40 dark:border-zinc-600"
+          className="cursor-pointer rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-white/50 hover:text-white disabled:opacity-40"
         >
           {s.turn.clear}
         </button>
@@ -167,7 +182,7 @@ export function DrawCanvas({ lang }: { lang: Lang }) {
         ref={canvasRef}
         width={LOGICAL_W}
         height={LOGICAL_H}
-        className="w-full touch-none rounded-lg border-2 border-zinc-300 bg-white shadow-inner dark:border-zinc-600"
+        className="w-full touch-none rounded-2xl bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_20px_60px_rgba(0,0,0,0.8)]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
