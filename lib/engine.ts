@@ -41,6 +41,12 @@ export interface GameConfig {
   salida: boolean;
   /** null = infinite (default). */
   maxConsecutiveWins: number | null;
+  /**
+   * Room mode: the word is owned by the server (card device reads it); the
+   * game device never sees it, so turns can be resolved without a revealed
+   * word. Solo mode leaves this unset and requires revealWord() first.
+   */
+  remoteWord?: boolean;
 }
 
 export interface TeamState {
@@ -315,16 +321,20 @@ export function changeWord(state: GameState, word: string, category: Category): 
   if (!state.usedWords.includes(state.turn.word)) state.usedWords.push(state.turn.word);
 }
 
-/**
- * The current team won its draw. `rollValues` are the dice the team now rolls
- * to move forward (1 value with one die, 2 values summed with two dice).
- */
+function assertWordResolved(state: GameState): void {
+  if (!state.config.remoteWord && state.turn.word == null) {
+    throw new GameError("Word not revealed yet");
+  }
+}
+
+/** The current team won its draw. `rollValues` are the dice the team now rolls
+ * to move forward (1 value with one die, 2 values summed with two dice). */
 export function winTurn(state: GameState, rollValues: number[]): void {
   assertPlaying(state);
   if (state.turn.phase !== "await-draw-outcome") {
     throw new GameError("No drawable turn in progress");
   }
-  if (state.turn.word == null) throw new GameError("Word not revealed yet");
+  assertWordResolved(state);
   const team = state.teams[state.turn.team];
   team.winStreak += 1;
   team.lostLastTurn = false;
@@ -338,7 +348,7 @@ export function failTurn(state: GameState): void {
   if (state.turn.phase === "await-roll") {
     throw new GameError("Cannot fail before rolling");
   }
-  if (state.turn.word == null) throw new GameError("Word not revealed yet");
+  assertWordResolved(state);
   const team = state.teams[state.turn.team];
   team.winStreak = 0;
   team.lostLastTurn = true;
@@ -360,7 +370,7 @@ export function allPlayPick(
   if (state.turn.phase !== "await-allplay-pick") {
     throw new GameError("Not an All Play turn");
   }
-  if (state.turn.word == null) throw new GameError("Word not revealed yet");
+  assertWordResolved(state);
   if (winnerTeam == null) {
     failTurn(state);
     return;

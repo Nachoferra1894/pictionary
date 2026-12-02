@@ -206,6 +206,15 @@ describe("turn flow", () => {
     expect(state.turn.team).toBe(1);
   });
 
+  it("allows resolving turns without a word in remote-word (room) mode", () => {
+    const state = twoTeams({ remoteWord: true });
+    winTurn(state, [1]); // no revealWord: the server owns the word
+    expect(state.turn.team).toBe(1);
+    revealWord(state, "x"); // solo-style reveal still works if ever called
+    failTurn(state);
+    expect(state.turn.team).toBe(0);
+  });
+
   it("requires the word to be revealed before resolving a turn", () => {
     const state = twoTeams();
     expect(() => winTurn(state, [1])).toThrow(GameError);

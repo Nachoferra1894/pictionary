@@ -73,6 +73,10 @@ export interface Strings {
     change: string;
     joined: string;
     joinTitle: string;
+    joinButton: string;
+    codeLabel: string;
+    waiting: string;
+    roomEnded: string;
   };
   end: {
     winner: string;
@@ -157,6 +161,10 @@ const es: Strings = {
     change: "Cambiar palabra",
     joined: "Conectado a la sala",
     joinTitle: "Unirse a la sala",
+    joinButton: "Unirse",
+    codeLabel: "Código de sala",
+    waiting: "Esperando la palabra…",
+    roomEnded: "La partida terminó",
   },
   end: {
     winner: "¡Gana el equipo",
@@ -241,6 +249,10 @@ const en: Strings = {
     change: "Change word",
     joined: "Joined room",
     joinTitle: "Join a room",
+    joinButton: "Join",
+    codeLabel: "Room code",
+    waiting: "Waiting for the word…",
+    roomEnded: "The game has ended",
   },
   end: {
     winner: "Team",

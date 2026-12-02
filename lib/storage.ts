@@ -43,3 +43,43 @@ export function clearSoloGame(): void {
   if (!isAvailable()) return;
   window.localStorage.removeItem(SOLO_GAME_KEY);
 }
+
+/** Last room code + device role, for instant rejoin (plan decision). */
+export type RoomRole = "game" | "card";
+
+export interface RoomRef {
+  code: string;
+  role: RoomRole;
+}
+
+const ROOM_REF_KEY = `pictionary:v${STATE_VERSION}:room`;
+
+export function saveRoomRef(ref: RoomRef): void {
+  if (!isAvailable()) return;
+  window.localStorage.setItem(ROOM_REF_KEY, JSON.stringify(ref));
+}
+
+export function loadRoomRef(): RoomRef | null {
+  if (!isAvailable()) return null;
+  try {
+    const raw = window.localStorage.getItem(ROOM_REF_KEY);
+    if (raw == null) return null;
+    const parsed = JSON.parse(raw) as RoomRef;
+    if (
+      parsed == null ||
+      typeof parsed.code !== "string" ||
+      !/^[A-Z0-9]{4}$/.test(parsed.code) ||
+      (parsed.role !== "game" && parsed.role !== "card")
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearRoomRef(): void {
+  if (!isAvailable()) return;
+  window.localStorage.removeItem(ROOM_REF_KEY);
+}
