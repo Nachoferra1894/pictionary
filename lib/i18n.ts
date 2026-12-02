@@ -21,6 +21,7 @@ export interface Strings {
     modeSolo: string;
     teams: string;
     teamColor: string;
+    teamDefault: string;
     players: string;
     playersHint: string;
     timer: string;
@@ -65,6 +66,10 @@ export interface Strings {
     passScreen: string;
     passScreenHint: string;
     ready: string;
+    lookCard: string;
+    eraser: string;
+    undo: string;
+    clear: string;
   };
   card: {
     title: string;
@@ -87,6 +92,8 @@ export interface Strings {
   room: {
     code: string;
     joinUrl: string;
+    copy: string;
+    copied: string;
     openCard: string;
     notFound: string;
     unavailable: string;
@@ -109,6 +116,7 @@ const es: Strings = {
     modeSolo: "Individual (una pantalla)",
     teams: "Equipos",
     teamColor: "Color",
+    teamDefault: "Equipo",
     players: "Jugadores",
     playersHint: "Nombres separados por coma (opcional)",
     timer: "Tiempo por turno",
@@ -150,9 +158,13 @@ const es: Strings = {
     nobody: "Nadie acertó",
     turnPassed: "Turno pasado",
     wonTurn: "¡Acertado! Tira el dado",
+    lookCard: "Todos Juegan: la palabra está en la tarjeta",
     passScreen: "Pantalla de pase",
     passScreenHint: "Pasa el dispositivo al dibujante. Toca para continuar.",
     ready: "Listo",
+    eraser: "Borrador",
+    undo: "Deshacer",
+    clear: "Limpiar",
   },
   card: {
     title: "Tarjeta del dibujante",
@@ -167,7 +179,7 @@ const es: Strings = {
     roomEnded: "La partida terminó",
   },
   end: {
-    winner: "¡Gana el equipo",
+    winner: "¡{name} gana!",
     gameOver: "Fin del juego",
     endGame: "Terminar juego",
     newGame: "Nueva partida",
@@ -175,6 +187,8 @@ const es: Strings = {
   room: {
     code: "Código de sala",
     joinUrl: "Enlace para la tarjeta",
+    copy: "Copiar enlace",
+    copied: "¡Copiado!",
     openCard: "Abrir tarjeta",
     notFound: "Sala no encontrada",
     unavailable: "Las salas requieren configurar el almacenamiento (KV).",
@@ -197,6 +211,7 @@ const en: Strings = {
     modeSolo: "Solo (single screen)",
     teams: "Teams",
     teamColor: "Color",
+    teamDefault: "Team",
     players: "Players",
     playersHint: "Comma-separated names (optional)",
     timer: "Time per turn",
@@ -238,9 +253,13 @@ const en: Strings = {
     nobody: "Nobody got it",
     turnPassed: "Turn passed",
     wonTurn: "Correct! Roll the dice",
+    lookCard: "All Play: the word is on the card",
     passScreen: "Pass screen",
     passScreenHint: "Hand the device to the drawer. Tap to continue.",
     ready: "Ready",
+    eraser: "Eraser",
+    undo: "Undo",
+    clear: "Clear",
   },
   card: {
     title: "Drawer card",
@@ -255,7 +274,7 @@ const en: Strings = {
     roomEnded: "The game has ended",
   },
   end: {
-    winner: "Team",
+    winner: "{name} wins!",
     gameOver: "Game over",
     endGame: "End game",
     newGame: "New game",
@@ -263,6 +282,8 @@ const en: Strings = {
   room: {
     code: "Room code",
     joinUrl: "Card link",
+    copy: "Copy link",
+    copied: "Copied!",
     openCard: "Open card",
     notFound: "Room not found",
     unavailable: "Rooms require storage (KV) configuration.",

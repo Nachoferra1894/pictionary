@@ -1,69 +1,309 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import esBank from "../data/categories_spanish.json";
+import enBank from "../data/categories.json";
+import type { Category } from "@/lib/board";
+import {
+  allPlayPick,
+  applyRoll,
+  changeWord,
+  createGame,
+  failTurn,
+  pickWord,
+  revealWord,
+  winTurn,
+  type GameState,
+} from "@/lib/engine";
+import { t, type Lang } from "@/lib/i18n";
+import {
+  clearRoomRef,
+  clearSoloGame,
+  loadPrefs,
+  loadRoomRef,
+  loadSoloGame,
+  savePrefs,
+  saveRoomRef,
+  saveSoloGame,
+} from "@/lib/storage";
+import { Board } from "@/components/board";
+import { SetupScreen, type SetupResult } from "@/components/setup";
+import { TurnScreen } from "@/components/turn";
+
+const BANKS: Record<Lang, Record<Category, string[]>> = {
+  es: esBank as Record<Category, string[]>,
+  en: enBank as Record<Category, string[]>,
+};
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const [screen, setScreen] = useState<"setup" | "game">("setup");
+  const [mode, setMode] = useState<"solo" | "room">("solo");
+  const [lang, setLang] = useState<Lang>("es");
+  const [game, setGame] = useState<GameState | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [roomError, setRoomError] = useState<"unavailable" | "generic" | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Ref mirrors so callbacks never act on stale state (synced post-render).
+  const gameRef = useRef<GameState | null>(null);
+  const modeRef = useRef(mode);
+  const roomRef = useRef(roomCode);
+  const langRef = useRef(lang);
+
+  useEffect(() => {
+    modeRef.current = mode;
+    roomRef.current = roomCode;
+    langRef.current = lang;
+  });
+
+  const persist = useCallback(
+    (state: GameState, overrides?: { mode?: "solo" | "room"; roomCode?: string | null }) => {
+      const m = overrides?.mode ?? modeRef.current;
+      const code = overrides?.roomCode !== undefined ? overrides.roomCode : roomRef.current;
+      if (m === "room" && code != null) {
+        void fetch(`/api/room/${code}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state, lang: langRef.current }),
+        }).catch(() => undefined);
+      } else {
+        saveSoloGame(state);
+      }
+    },
+    [],
+  );
+
+  /** Apply an engine mutation, then re-render and persist/sync. */
+  const mutate = useCallback(
+    (fn: (s: GameState) => void) => {
+      const current = gameRef.current;
+      if (current == null) return;
+      fn(current);
+      const next = { ...current };
+      gameRef.current = next;
+      setGame(next);
+      persist(next);
+    },
+    [persist],
+  );
+
+  // Resume on load: solo game from localStorage, else room rejoin.
+  // Deferred off the effect body (reads external stores once after mount).
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const prefs = loadPrefs();
+      if (prefs) setLang(prefs.lang);
+      const solo = loadSoloGame();
+      if (solo != null) {
+        gameRef.current = solo;
+        setGame(solo);
+        setMode("solo");
+        setScreen("game");
+        return;
+      }
+      const savedRoom = loadRoomRef();
+      if (savedRoom?.role !== "game") return;
+      void (async () => {
+        try {
+          const res = await fetch(`/api/room/${savedRoom.code}?role=game`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = (await res.json()) as { state: GameState | null };
+          if (data.state == null) return;
+          gameRef.current = data.state;
+          setGame(data.state);
+          setMode("room");
+          setRoomCode(savedRoom.code);
+          setScreen("game");
+        } catch {
+          // Offline: stay on setup.
+        }
+      })();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  async function startGame(result: SetupResult) {
+    setLang(result.lang);
+    savePrefs({ lang: result.lang });
+    if (result.mode === "room") {
+      try {
+        const res = await fetch("/api/room", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lang: result.lang }),
+        });
+        if (!res.ok) {
+          setRoomError(res.status === 503 ? "unavailable" : "generic");
+          return;
+        }
+        const { code } = (await res.json()) as { code: string };
+        const state = createGame({ ...result.config, remoteWord: true }, result.teams);
+        setMode("room");
+        setRoomCode(code);
+        saveRoomRef({ code, role: "game" });
+        gameRef.current = state;
+        setGame(state);
+        setScreen("game");
+        setRoomError(null);
+        persist(state, { mode: "room", roomCode: code });
+      } catch {
+        setRoomError("generic");
+      }
+      return;
+    }
+    const state = createGame(result.config, result.teams);
+    setMode("solo");
+    setRoomCode(null);
+    gameRef.current = state;
+    setGame(state);
+    setScreen("game");
+    persist(state, { mode: "solo", roomCode: null });
+  }
+
+  /** End game: clear local state and delete the Redis room. */
+  async function endGame() {
+    if (modeRef.current === "room" && roomRef.current != null) {
+      try {
+        await fetch(`/api/room/${roomRef.current}`, { method: "DELETE" });
+      } catch {
+        // Room may already be gone.
+      }
+    }
+    clearSoloGame();
+    clearRoomRef();
+    gameRef.current = null;
+    setGame(null);
+    setRoomCode(null);
+    setScreen("setup");
+  }
+
+  // Engine callbacks.
+  const onRoll = useCallback((values: number[]) => mutate((s) => applyRoll(s, values)), [mutate]);
+  const onWin = useCallback((values: number[]) => mutate((s) => winTurn(s, values)), [mutate]);
+  const onFail = useCallback(() => mutate((s) => failTurn(s)), [mutate]);
+  const onPick = useCallback(
+    (winner: number | null, values?: number[]) => mutate((s) => allPlayPick(s, winner, values)),
+    [mutate],
+  );
+  /** Solo: reveal the word for this turn if it is not on the device yet. */
+  const onRevealSolo = useCallback(() => {
+    if (gameRef.current?.turn.word != null) return; // already revealed (resume)
+    mutate((s) => {
+      const category = s.turn.category;
+      if (category == null) return;
+      const word = pickWord(BANKS[langRef.current], category, s.usedWords);
+      revealWord(s, word);
+    });
+  }, [mutate]);
+  /** Solo: change the word (confirm dialog); same category, unused preferred. */
+  const onChangeWordSolo = useCallback(() => {
+    mutate((s) => {
+      const category = s.turn.category;
+      if (category == null || s.turn.word == null) return;
+      changeWord(s, pickWord(BANKS[langRef.current], category, s.usedWords), category);
+    });
+  }, [mutate]);
+
+  function copyJoinUrl() {
+    if (roomCode == null) return;
+    const url = `${window.location.origin}/card?code=${roomCode}`;
+    void navigator.clipboard?.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  if (screen === "setup") {
+    return (
+      <>
+        <SetupScreen initialLang={lang} onStart={startGame} />
+        {roomError != null && <RoomErrorBanner kind={roomError} onDismiss={() => setRoomError(null)} />}
+      </>
+    );
+  }
+
+  const s = t(lang);
+
+  if (game == null) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6">
+        <button onClick={endGame} className="rounded border border-zinc-400 px-4 py-2">
+          {s.end.endGame}
+        </button>
       </main>
+    );
+  }
+
+  if (game.phase === "finished") {
+    const winner = game.winner != null ? game.teams[game.winner] : null;
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6 text-center">
+        <h1 className="text-3xl font-bold">{s.end.gameOver}</h1>
+        {winner != null && (
+          <p className="flex items-center gap-3 text-2xl font-semibold">
+            <span className="h-5 w-5 rounded-full" style={{ backgroundColor: winner.color }} />
+            {s.end.winner.replace("{name}", winner.name)}
+          </p>
+        )}
+        <Board teams={game.teams} lang={lang} />
+        <button
+          onClick={endGame}
+          className="rounded-lg bg-zinc-900 px-8 py-3 text-lg font-semibold text-white dark:bg-white dark:text-zinc-900"
+        >
+          {s.end.newGame}
+        </button>
+      </main>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {mode === "room" && roomCode != null && (
+        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
+          <span>
+            {s.room.code}: <span className="font-bold tracking-widest">{roomCode}</span>
+          </span>
+          <span className="hidden text-zinc-500 sm:inline">{s.room.joinUrl}:</span>
+          <code className="max-w-full truncate rounded bg-zinc-100 px-2 py-0.5 text-xs dark:bg-zinc-800">
+            /card?code={roomCode}
+          </code>
+          <button onClick={copyJoinUrl} className="rounded border border-zinc-300 px-2 py-0.5 text-xs dark:border-zinc-600">
+            {copied ? s.room.copied : s.room.copy}
+          </button>
+          <a
+            href={`/card?code=${roomCode}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded border border-zinc-300 px-2 py-0.5 text-xs dark:border-zinc-600"
+          >
+            {s.room.openCard}
+          </a>
+        </div>
+      )}
+      <TurnScreen
+        key={game.turnNumber}
+        state={game}
+        lang={lang}
+        mode={mode}
+        onRoll={onRoll}
+        onWin={onWin}
+        onFail={onFail}
+        onPick={onPick}
+        onRevealSolo={onRevealSolo}
+        onChangeWordSolo={onChangeWordSolo}
+      />
+    </div>
+  );
+}
+
+function RoomErrorBanner({ kind, onDismiss }: { kind: "unavailable" | "generic"; onDismiss: () => void }) {
+  const s = t("es");
+  return (
+    <div className="fixed inset-x-4 bottom-4 z-20 flex items-center justify-between gap-3 rounded-lg bg-red-600 px-4 py-3 text-white shadow-lg">
+      <p className="text-sm">{kind === "unavailable" ? s.room.unavailable : s.setup.invalid}</p>
+      <button onClick={onDismiss} aria-label="close" className="text-lg leading-none">
+        ×
+      </button>
     </div>
   );
 }

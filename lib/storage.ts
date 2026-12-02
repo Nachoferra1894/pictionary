@@ -83,3 +83,28 @@ export function clearRoomRef(): void {
   if (!isAvailable()) return;
   window.localStorage.removeItem(ROOM_REF_KEY);
 }
+
+/** UI preferences (language), kept across games. */
+export interface Prefs {
+  lang: "es" | "en";
+}
+
+const PREFS_KEY = `pictionary:v${STATE_VERSION}:prefs`;
+
+export function savePrefs(prefs: Prefs): void {
+  if (!isAvailable()) return;
+  window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function loadPrefs(): Prefs | null {
+  if (!isAvailable()) return null;
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY);
+    if (raw == null) return null;
+    const parsed = JSON.parse(raw) as Prefs;
+    if (parsed?.lang !== "es" && parsed?.lang !== "en") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
