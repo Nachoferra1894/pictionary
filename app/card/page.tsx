@@ -41,6 +41,12 @@ function CardClient() {
   const [confirming, setConfirming] = useState(false);
   const [changing, setChanging] = useState(false);
 
+  // Keep <html lang> in sync with the room's language (layout ships "es").
+  const docLang = view?.lang ?? "es";
+  useEffect(() => {
+    document.documentElement.lang = docLang;
+  }, [docLang]);
+
   // Join: URL code wins; otherwise rejoin from localStorage. Deferred off the
   // synchronous effect body (localStorage read happens once after mount).
   useEffect(() => {

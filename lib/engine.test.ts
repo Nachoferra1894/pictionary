@@ -313,6 +313,49 @@ describe("all play", () => {
     expect(state.turn.finishAP).toBe(true);
   });
 
+  it("salida: a team that lost stays imprisoned even if it wins an All Play word as answerer", () => {
+    const state = twoTeams({ diceCount: 1, salida: true });
+    fail(state); // team 0 loses turn 1 → imprisoned on square 0
+    win(state); // team 1's first turn: draws its standing square, wins, keeps turn
+    applyRoll(state, [4]); // team 1 → square 4 (All Play)
+    expect(state.turn.phase).toBe("await-allplay-pick");
+    revealWord(state, "allplay");
+    allPlayPick(state, 0); // imprisoned team 0 answers first — wins the turn
+    expect(state.teams[0].lostLastTurn).toBe(true); // prison holds
+    expect(state.turn.team).toBe(0);
+    expect(state.turn.phase).toBe("await-draw-outcome"); // draws its square, no roll
+    expect(state.turn.square).toBe(0);
+
+    // Winning its square's category on its turn lifts the imprisonment.
+    win(state);
+    expect(state.teams[0].lostLastTurn).toBe(false);
+    applyRoll(state, [4]);
+    expect(state.turn.phase).toBe("await-allplay-pick"); // rolled and moved on
+  });
+
+  it("salida off: an All Play winner that lost its last turn still rolls", () => {
+    const state = twoTeams({ diceCount: 1, salida: false });
+    fail(state);
+    win(state); // team 1 wins and keeps the turn
+    applyRoll(state, [4]); // → All Play
+    revealWord(state, "allplay");
+    allPlayPick(state, 0);
+    expect(state.turn.team).toBe(0);
+    expect(state.turn.phase).toBe("await-roll"); // no prison: always rolls
+  });
+
+  it("the playing team winning its own All Play turn is never imprisoned", () => {
+    const state = twoTeams({ diceCount: 1, salida: true });
+    fail(state); // team 0 loses turn 1 → imprisoned on square 0
+    win(state); // team 1 wins and keeps the turn
+    applyRoll(state, [4]); // → All Play, drawer from team 1
+    revealWord(state, "allplay");
+    allPlayPick(state, 1); // the playing team answers its own AP first
+    expect(state.teams[1].lostLastTurn).toBe(false);
+    expect(state.turn.team).toBe(1);
+    expect(state.turn.phase).toBe("await-roll");
+  });
+
   it("lets a parked team win via any All Play word, not only its own turn", () => {
     const state = twoTeams({ diceCount: 2, salida: true });
     parkOnFinish(state);

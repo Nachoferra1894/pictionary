@@ -97,6 +97,8 @@ export function TurnScreen(props: TurnScreenProps) {
         setTimeout(() => {
           setDiceView(null);
           props.onRoll(values);
+          // Solo: the rolled turn's word is not on the device yet — reveal it.
+          if (mode === "solo") props.onRevealSolo();
           setStage(mode === "solo" ? "reveal" : "draw");
         }, SPIN_MS + HOLD_MS),
       );

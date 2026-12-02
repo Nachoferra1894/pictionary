@@ -15,13 +15,17 @@ import {
  *   starts with a roll; the team moves and draws the square it lands on.
  * - A winning team keeps the turn: it rolls and draws again until it fails
  *   or reaches the max-consecutive-wins cap, which passes the turn.
- * - Salida ON: after a lost turn the team draws its current square (no roll).
+ * - Salida ON: after a lost turn the team is imprisoned on its square — it
+ *   draws its current square (no roll) and stays there until it wins that
+ *   square's category on its own turn. Winning an All Play word as the
+ *   answering team does not lift the imprisonment.
  *   Salida OFF: the roll always happens (see above).
  * - Timer timeout = failed turn (salida rule applies).
  * - All Play squares: a rotating drawer draws (no team draws twice in a row),
  *   teams answer out loud, the drawer taps which team answered first; that
- *   team wins the turn and keeps playing (it rolls at its next turn). Nobody
- *   answered = failed turn for the drawing team.
+ *   team wins the turn and keeps playing (it rolls at its next turn, unless
+ *   the salida rule has it imprisoned after a lost turn — see below).
+ *   Nobody answered = failed turn for the drawing team.
  * - A team standing on FINISH must win a Todos Juegan word; when a team that
  *   is on FINISH wins an All Play word, the game ends and that team wins.
  */
@@ -366,8 +370,10 @@ export function failTurn(state: GameState): void {
  * All Play outcome: the drawer taps which team answered first. `null` means
  * nobody answered (failed turn for the drawing team). Otherwise the winning
  * team wins the turn and keeps playing — it moves when it rolls at the start
- * of its next turn. A winner parked on FINISH has won the required Todos
- * Juegan and the game ends.
+ * of its next turn. The playing team winning its own AP turn frees it from a
+ * salida imprisonment (it won its square's category on its turn); a team
+ * answering someone else's AP word stays imprisoned. A winner parked on
+ * FINISH has won the required Todos Juegan and the game ends.
  */
 export function allPlayPick(state: GameState, winnerTeam: number | null): void {
   assertPlaying(state);
@@ -385,7 +391,9 @@ export function allPlayPick(state: GameState, winnerTeam: number | null): void {
   }
   const winner = state.teams[winnerTeam];
   winner.winStreak += 1;
-  winner.lostLastTurn = false;
+  // Salida: only winning your own AP turn (your square's category on your
+  // turn) lifts the imprisonment; answering someone else's AP does not.
+  if (winnerTeam === state.turn.team) winner.lostLastTurn = false;
   if (winner.position >= FINISH_INDEX) {
     state.phase = "finished";
     state.winner = winnerTeam;

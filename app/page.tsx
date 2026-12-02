@@ -91,6 +91,13 @@ export default function Home() {
     [persist],
   );
 
+  // Keep <html lang> in sync with the chosen language (layout ships "es";
+  // a stale "en" makes Chrome offer to translate the Spanish UI, which
+  // mutates the DOM and breaks hydration — and would corrupt the word).
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   // Resume on load: solo game from localStorage, else room rejoin.
   // Deferred off the effect body (reads external stores once after mount).
   useEffect(() => {
@@ -201,14 +208,17 @@ export default function Home() {
       revealWord(s, pickWord(bank, category, s.usedWords));
     });
   }, [mutate]);
-  /** Solo: change the word (confirm dialog); same category, unused preferred. */
+  /** Solo: change the word (confirm dialog); same category, unused preferred.
+   * If the roll's async reveal has not landed yet, pick a word instead. */
   const onChangeWordSolo = useCallback(async () => {
     const category = gameRef.current?.turn.category;
-    if (category == null || gameRef.current?.turn.word == null) return;
+    if (category == null) return;
     const bank = await loadBank(langRef.current);
     mutate((s) => {
-      if (s.turn.category == null || s.turn.word == null) return;
-      changeWord(s, pickWord(bank, s.turn.category, s.usedWords), s.turn.category);
+      if (s.turn.category == null) return;
+      const word = pickWord(bank, s.turn.category, s.usedWords);
+      if (s.turn.word == null) revealWord(s, word);
+      else changeWord(s, word, s.turn.category);
     });
   }, [mutate]);
 
