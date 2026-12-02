@@ -33,42 +33,53 @@ const baseConfig: GameConfig = {
 };
 
 function team(name: string, color: string, players: string[] = []): TeamState {
-  return { name, color, players, playerIdx: 0, position: 0, winStreak: 0, lostLastTurn: false };
+  return {
+    name,
+    color,
+    players,
+    playerIdx: 0,
+    position: 0,
+    winStreak: 0,
+    lostLastTurn: false,
+    hasPlayed: false,
+  };
 }
 
 function twoTeams(config: Partial<GameConfig> = {}): GameState {
-  return createGame({ ...baseConfig, ...config }, [team("Rojos", "#e11d48"), team("Azules", "#2563eb")]);
+  return createGame(
+    { ...baseConfig, ...config },
+    [team("Rojos", "#e11d48"), team("Azules", "#2563eb")],
+  );
 }
 
-/** Win the current turn with the given roll (word auto-revealed). */
-function win(state: GameState, roll: number[]): void {
+/** Win the current turn (word auto-revealed). The team keeps the turn. */
+function win(state: GameState): void {
   revealWord(state, "test");
-  winTurn(state, roll);
-}
-
-/**
- * Park team 0 on FINISH using max rolls (diceCount must be 2, salida on so
- * team 1's repeated failed turns never need a roll), leaving team 0's final
- * Todos Juegan turn active.
- */
-function parkOnFinish(state: GameState): void {
-  while (state.teams[0].position < FINISH_INDEX) {
-    // Team 0's turn: a mid-track AP square is resolved as an All Play win.
-    if (state.turn.phase === "await-allplay-pick") {
-      revealWord(state, "allplay");
-      allPlayPick(state, 0, [6, 6]);
-    } else {
-      win(state, [6, 6]);
-    }
-    if (state.teams[0].position < FINISH_INDEX) fail(state); // team 1 fails
-  }
-  fail(state); // team 1 fails → team 0's final Todos Juegan turn
+  winTurn(state);
 }
 
 /** Fail the current turn (timeout / give-up; word auto-revealed). */
 function fail(state: GameState): void {
   revealWord(state, "test");
   failTurn(state);
+}
+
+/**
+ * Park team 0 on FINISH using max rolls (diceCount must be 2, salida on so
+ * no roll-first surprises for team 1 — which never gets to play), leaving
+ * team 0's final Todos Juegan turn active.
+ */
+function parkOnFinish(state: GameState): void {
+  while (state.teams[0].position < FINISH_INDEX) {
+    if (state.turn.phase === "await-roll") {
+      applyRoll(state, [6, 6]);
+    } else if (state.turn.phase === "await-allplay-pick") {
+      revealWord(state, "allplay");
+      allPlayPick(state, 0);
+    } else {
+      win(state);
+    }
+  }
 }
 
 describe("board data", () => {
@@ -119,7 +130,10 @@ describe("setup validation", () => {
   it("accepts 2–4 teams and rejects others", () => {
     expect(() => createGame(baseConfig, [team("A", "#fff")])).toThrow(GameError);
     expect(() =>
-      createGame(baseConfig, [team("A", "#fff"), team("B", "#000"), team("C", "#111"), team("D", "#222"), team("E", "#333")]),
+      createGame(
+        baseConfig,
+        [team("A", "#fff"), team("B", "#000"), team("C", "#111"), team("D", "#222"), team("E", "#333")],
+      ),
     ).toThrow(GameError);
     expect(() => createGame(baseConfig, [team("A", "#fff"), team("B", "#000")])).not.toThrow();
   });
@@ -143,16 +157,22 @@ describe("turn flow", () => {
     expect(state.turn.category).toBe("personPlaceAnimal");
   });
 
-  it("moves by the 2-dice sum after a win and passes the turn", () => {
+  it("a winning team keeps the turn and rolls before drawing again", () => {
     const state = twoTeams({ diceCount: 2 });
-    win(state, [3, 4]); // sum 7
+    win(state); // first turn: no roll
+    expect(state.turn.team).toBe(0); // winner continues
+    expect(state.turn.phase).toBe("await-roll");
+    applyRoll(state, [3, 4]); // 2-dice sum moves before drawing
     expect(state.teams[0].position).toBe(7);
-    expect(state.turn.team).toBe(1);
-    // Team 1's first turn draws its standing square (START), no roll.
-    expect(state.turn.square).toBe(START_INDEX);
+    expect(state.turn.phase).toBe("await-draw-outcome");
+    expect(state.turn.square).toBe(7);
+    expect(state.turn.category).toBe("action");
+    win(state);
+    expect(state.turn.team).toBe(0); // still going
+    expect(state.turn.phase).toBe("await-roll");
   });
 
-  it("salida OFF: a lost turn starts with a roll and draws where it lands", () => {
+  it("salida OFF: a lost turn passes to the next team, which rolls first", () => {
     const state = twoTeams({ salida: false });
     fail(state); // team 0 loses on START
     expect(state.turn.team).toBe(1);
@@ -181,18 +201,15 @@ describe("turn flow", () => {
 
   it("salida ON: a lost turn redraws the current square without rolling", () => {
     const state = twoTeams({ salida: true });
-    win(state, [3]); // team 0 → square 3
-    fail(state); // team 1 fails on START
-    // Team 0's turn: they won, so they draw where they stand (square 3).
-    expect(state.turn.team).toBe(0);
-    expect(state.turn.phase).toBe("await-draw-outcome");
-    expect(state.turn.square).toBe(3);
-
-    // Team 0 fails from square 3; salida ON → next turn redraws square 3, no roll.
-    fail(state);
-    expect(state.teams[0].lostLastTurn).toBe(true);
+    win(state); // team 0 keeps the turn
+    applyRoll(state, [3]); // roll before drawing → square 3
+    fail(state); // team 0 fails from square 3
+    // Team 1's very first turn draws its standing square (START).
     expect(state.turn.team).toBe(1);
-    fail(state);
+    expect(state.turn.phase).toBe("await-draw-outcome");
+    expect(state.turn.square).toBe(START_INDEX);
+    fail(state); // team 1 fails too
+    // Salida ON: team 0 redraws its current square (3), no roll.
     expect(state.turn.team).toBe(0);
     expect(state.turn.phase).toBe("await-draw-outcome");
     expect(state.turn.square).toBe(3);
@@ -206,19 +223,19 @@ describe("turn flow", () => {
     expect(state.turn.team).toBe(1);
   });
 
-  it("allows resolving turns without a word in remote-word (room) mode", () => {
-    const state = twoTeams({ remoteWord: true });
-    winTurn(state, [1]); // no revealWord: the server owns the word
-    expect(state.turn.team).toBe(1);
-    revealWord(state, "x"); // solo-style reveal still works if ever called
-    failTurn(state);
-    expect(state.turn.team).toBe(0);
-  });
-
   it("requires the word to be revealed before resolving a turn", () => {
     const state = twoTeams();
-    expect(() => winTurn(state, [1])).toThrow(GameError);
+    expect(() => winTurn(state)).toThrow(GameError);
     expect(() => failTurn(state)).toThrow(GameError);
+  });
+
+  it("allows resolving turns without a word in remote-word (room) mode", () => {
+    const state = twoTeams({ remoteWord: true });
+    winTurn(state); // no revealWord: the server owns the word
+    expect(state.turn.team).toBe(0); // winner continues
+    applyRoll(state, [1]); // roll before drawing
+    failTurn(state); // a timeout can hit without a local word
+    expect(state.turn.team).toBe(1);
   });
 
   it("rotates the drawer through each team's players", () => {
@@ -227,26 +244,30 @@ describe("turn flow", () => {
       team("B", "#2563eb", ["Cleo"]),
     ]);
     expect(state.turn.drawerPlayer).toBe("Ana");
-    win(state, [1]);
-    expect(state.turn.drawerPlayer).toBe("Cleo");
-    win(state, [1]);
+    win(state);
+    applyRoll(state, [1]);
     expect(state.turn.drawerPlayer).toBe("Bea");
+    win(state);
+    applyRoll(state, [1]);
+    expect(state.turn.drawerPlayer).toBe("Ana");
+    fail(state); // team A fails → team B's first turn
+    expect(state.turn.drawerPlayer).toBe("Cleo");
   });
 });
 
 describe("all play", () => {
   it("rotates the All Play drawer so no team draws twice in a row", () => {
     const state = twoTeams({ diceCount: 2 });
-    // Push both teams onto AP squares (index 4 / 9).
-    win(state, [2, 2]); // team 0 → 4; team 1 draws START
-    win(state, [4, 5]); // team 1 → 9; team 0 draws square 4 (AP)
+    win(state); // team 0 keeps the turn
+    applyRoll(state, [2, 2]); // → square 4 (AP); drawer = team 0 (first AP)
     expect(state.turn.phase).toBe("await-allplay-pick");
     const firstDrawer = state.turn.drawerTeam;
     revealWord(state, "allplay");
-    allPlayPick(state, 1, [1, 1]); // team 1 answered first, moves to 11
-    expect(state.teams[1].position).toBe(11);
-    // Team 1's turn (square 11); win it so team 0 reaches its AP square 4 turn.
-    win(state, [1, 3]); // team 1 → 15
+    allPlayPick(state, 1); // team 1 answered first; it keeps the turn
+    // Team 1's first turn draws its standing square; then it rolls onto AP 9.
+    win(state);
+    applyRoll(state, [4, 5]);
+    expect(state.teams[1].position).toBe(9);
     expect(state.turn.phase).toBe("await-allplay-pick");
     expect(state.turn.drawerTeam).not.toBe(firstDrawer);
   });
@@ -260,20 +281,19 @@ describe("all play", () => {
     expect(state.turn.phase).toBe("await-allplay-pick");
     expect(state.turn.category).toBe("allPlay");
 
-    expect(state.turn.team).toBe(0);
-    expect(state.turn.finishAP).toBe(true);
-    expect(state.turn.phase).toBe("await-allplay-pick");
-    expect(state.turn.category).toBe("allPlay");
-
-    // Another team answers first: it just rolls and moves, game continues.
+    // Another team answers first: it keeps the turn, game continues.
     revealWord(state, "allplay");
-    allPlayPick(state, 1, [1, 2]);
+    allPlayPick(state, 1);
     expect(state.phase).toBe("playing");
-    expect(state.teams[1].position).toBe(3);
+    expect(state.teams[1].position).toBe(START_INDEX); // its first turn: no roll yet
 
-    // Fast-forward to team 0's next finish AP and let team 0 win it.
-    fail(state); // team 1 fails on its square
+    // Team 1 fails; team 0 (still parked) rolls (clamped on FINISH) and gets
+    // another finish AP, which it wins → game over.
+    fail(state);
     expect(state.turn.team).toBe(0);
+    expect(state.turn.phase).toBe("await-roll");
+    applyRoll(state, [1, 1]);
+    expect(state.teams[0].position).toBe(FINISH_INDEX);
     expect(state.turn.finishAP).toBe(true);
     revealWord(state, "allplay2");
     allPlayPick(state, 0);
@@ -287,7 +307,7 @@ describe("all play", () => {
     revealWord(state, "allplay");
     allPlayPick(state, null); // nobody answers the finish AP
     expect(state.phase).toBe("playing");
-    // Turn passes; team 1 fails again and team 0 gets another finish AP turn.
+    // Turn passes; team 1 fails and team 0 gets another finish AP turn.
     fail(state);
     expect(state.turn.team).toBe(0);
     expect(state.turn.finishAP).toBe(true);
@@ -296,12 +316,13 @@ describe("all play", () => {
   it("lets a parked team win via any All Play word, not only its own turn", () => {
     const state = twoTeams({ diceCount: 2, salida: true });
     parkOnFinish(state);
-    // Team 0's finish AP: team 1 answers first → it rolls and moves instead.
+    // Team 0's finish AP: team 1 answers first → it keeps the turn.
     revealWord(state, "allplay");
-    allPlayPick(state, 1, [1, 2]);
+    allPlayPick(state, 1);
     expect(state.phase).toBe("playing");
-    // Team 1 fails → team 0 (still parked) gets another finish AP and wins it.
+    // Team 1 fails → team 0 (parked) rolls (clamped) into another finish AP.
     fail(state);
+    applyRoll(state, [2, 2]);
     expect(state.turn.team).toBe(0);
     expect(state.turn.finishAP).toBe(true);
     revealWord(state, "allplay");
@@ -312,29 +333,25 @@ describe("all play", () => {
 });
 
 describe("max consecutive wins cap", () => {
-  it("passes the turn of a team that reached the cap", () => {
+  it("passes the turn when the winning team reaches the cap", () => {
     const state = twoTeams({ maxConsecutiveWins: 1 });
-    win(state, [1]); // team 0 wins → streak 1
-    expect(state.turn.team).toBe(1);
-    fail(state); // team 1 loses (streak 0)
-    // Team 0 reached the cap: its turn is skipped (and reset), team 1 goes again.
+    win(state); // streak 1 → cap hit: reset and pass
     expect(state.turn.team).toBe(1);
     expect(state.teams[0].winStreak).toBe(0);
   });
 
-  it("counts consecutive wins across intervening lost turns of other teams", () => {
+  it("a team wins consecutive turns up to the cap, then the turn passes", () => {
     const state = twoTeams({ maxConsecutiveWins: 2, salida: true });
-    win(state, [1]); // team 0 streak 1
-    fail(state); // team 1 loses
-    win(state, [1]); // team 0 streak 2 → cap reached
-    fail(state); // team 1 loses again
-    expect(state.turn.team).toBe(1); // team 0 skipped
+    win(state);
+    applyRoll(state, [1]);
+    win(state); // streak 2 → cap
+    expect(state.turn.team).toBe(1);
+    expect(state.teams[0].winStreak).toBe(0);
   });
 
-  it("does not skip when the cap is infinite", () => {
+  it("does not pass the turn when the cap is infinite", () => {
     const state = twoTeams({ maxConsecutiveWins: null });
-    win(state, [1]);
-    fail(state);
+    win(state);
     expect(state.turn.team).toBe(0);
   });
 });

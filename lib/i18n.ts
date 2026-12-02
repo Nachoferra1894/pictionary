@@ -35,8 +35,10 @@ export interface Strings {
     salidaOn: string;
     salidaOff: string;
     language: string;
+    advanced: string;
     start: string;
     invalid: string;
+    showBoard: string;
   };
   board: {
     start: string;
@@ -88,6 +90,9 @@ export interface Strings {
     gameOver: string;
     endGame: string;
     newGame: string;
+    endGameConfirm: string;
+    confirmYes: string;
+    confirmNo: string;
   };
   room: {
     code: string;
@@ -130,8 +135,10 @@ const es: Strings = {
     salidaOn: "Activada: tras perder el turno, ganas tu casilla sin tirar",
     salidaOff: "Desactivada: siempre se tira el dado antes de dibujar",
     language: "Idioma",
+    advanced: "Opciones avanzadas",
     start: "Empezar a jugar",
     invalid: "Revisa los valores: equipos 2–4, tiempo 15–300 s.",
+    showBoard: "Mostrar el tablero en pantalla",
   },
   board: {
     start: "SALIDA",
@@ -183,6 +190,9 @@ const es: Strings = {
     gameOver: "Fin del juego",
     endGame: "Terminar juego",
     newGame: "Nueva partida",
+    endGameConfirm: "¿Terminar el juego? Se borrará la partida.",
+    confirmYes: "Terminar",
+    confirmNo: "Seguir jugando",
   },
   room: {
     code: "Código de sala",
@@ -225,8 +235,10 @@ const en: Strings = {
     salidaOn: "On: after a lost turn, win your current square without rolling",
     salidaOff: "Off: always roll before drawing",
     language: "Language",
+    advanced: "Advanced options",
     start: "Start game",
     invalid: "Check the values: teams 2–4, time 15–300 s.",
+    showBoard: "Show the board on screen",
   },
   board: {
     start: "START",
@@ -278,6 +290,9 @@ const en: Strings = {
     gameOver: "Game over",
     endGame: "End game",
     newGame: "New game",
+    endGameConfirm: "End the game? The match will be cleared.",
+    confirmYes: "End it",
+    confirmNo: "Keep playing",
   },
   room: {
     code: "Room code",

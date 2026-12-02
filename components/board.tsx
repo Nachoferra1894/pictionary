@@ -17,12 +17,10 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   allPlay: "#f4501e", // AP red
 };
 
-const LETTERS: Record<Category, string> = {
-  personPlaceAnimal: "P",
-  object: "O",
-  action: "A",
-  difficult: "D",
-  allPlay: "AP",
+/** Square letters on the physical board; the Spanish edition uses TD. */
+const LETTERS: Record<Lang, Record<Category, string>> = {
+  es: { personPlaceAnimal: "P", object: "O", action: "A", difficult: "D", allPlay: "TD" },
+  en: { personPlaceAnimal: "P", object: "O", action: "A", difficult: "D", allPlay: "AP" },
 };
 
 /** Pawns grouped per square so co-located teams sit side by side. */
@@ -66,7 +64,7 @@ export function Board({ teams, lang }: { teams: TeamState[]; lang: Lang }) {
             <span
               className={`font-bold text-black/80 ${sq.category === "allPlay" ? "text-[9px] sm:text-sm" : "text-[10px] sm:text-base"}`}
             >
-              {LETTERS[sq.category]}
+              {LETTERS[lang][sq.category]}
             </span>
             {sq.index === START_INDEX && (
               <span className="absolute inset-0 flex items-center justify-center text-[6px] font-semibold uppercase text-black/70 sm:text-[9px]">

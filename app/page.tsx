@@ -43,6 +43,8 @@ export default function Home() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [roomError, setRoomError] = useState<"unavailable" | "generic" | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showBoard, setShowBoard] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   // Ref mirrors so callbacks never act on stale state (synced post-render).
   const gameRef = useRef<GameState | null>(null);
@@ -92,7 +94,10 @@ export default function Home() {
   useEffect(() => {
     const timer = setTimeout(() => {
       const prefs = loadPrefs();
-      if (prefs) setLang(prefs.lang);
+      if (prefs) {
+        setLang(prefs.lang);
+        setShowBoard(prefs.showBoard);
+      }
       const solo = loadSoloGame();
       if (solo != null) {
         gameRef.current = solo;
@@ -124,7 +129,8 @@ export default function Home() {
 
   async function startGame(result: SetupResult) {
     setLang(result.lang);
-    savePrefs({ lang: result.lang });
+    setShowBoard(result.showBoard);
+    savePrefs({ lang: result.lang, showBoard: result.showBoard });
     if (result.mode === "room") {
       try {
         const res = await fetch("/api/room", {
@@ -179,12 +185,9 @@ export default function Home() {
 
   // Engine callbacks.
   const onRoll = useCallback((values: number[]) => mutate((s) => applyRoll(s, values)), [mutate]);
-  const onWin = useCallback((values: number[]) => mutate((s) => winTurn(s, values)), [mutate]);
+  const onWin = useCallback(() => mutate((s) => winTurn(s)), [mutate]);
   const onFail = useCallback(() => mutate((s) => failTurn(s)), [mutate]);
-  const onPick = useCallback(
-    (winner: number | null, values?: number[]) => mutate((s) => allPlayPick(s, winner, values)),
-    [mutate],
-  );
+  const onPick = useCallback((winner: number | null) => mutate((s) => allPlayPick(s, winner)), [mutate]);
   /** Solo: reveal the word for this turn if it is not on the device yet. */
   const onRevealSolo = useCallback(() => {
     if (gameRef.current?.turn.word != null) return; // already revealed (resume)
@@ -227,7 +230,10 @@ export default function Home() {
   if (game == null) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        <button onClick={endGame} className="rounded border border-zinc-400 px-4 py-2">
+        <button
+          onClick={endGame}
+          className="cursor-pointer rounded-xl border border-white/15 px-6 py-3 font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
+        >
           {s.end.endGame}
         </button>
       </main>
@@ -237,18 +243,22 @@ export default function Home() {
   if (game.phase === "finished") {
     const winner = game.winner != null ? game.teams[game.winner] : null;
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6 text-center">
-        <h1 className="text-3xl font-bold">{s.end.gameOver}</h1>
-        {winner != null && (
-          <p className="flex items-center gap-3 text-2xl font-semibold">
-            <span className="h-5 w-5 rounded-full" style={{ backgroundColor: winner.color }} />
-            {s.end.winner.replace("{name}", winner.name)}
-          </p>
-        )}
-        <Board teams={game.teams} lang={lang} />
+      <main className="flex min-h-screen flex-col items-center justify-center gap-7 p-6 text-center">
+        <div className="flex flex-col items-center gap-3">
+          <span className="eyebrow">{s.end.gameOver}</span>
+          {winner != null && (
+            <p
+              className="text-4xl font-black tracking-tight uppercase"
+              style={{ color: winner.color, textShadow: `0 0 40px ${winner.color}55` }}
+            >
+              {s.end.winner.replace("{name}", winner.name)}
+            </p>
+          )}
+        </div>
+        {showBoard && <Board teams={game.teams} lang={lang} />}
         <button
           onClick={endGame}
-          className="rounded-lg bg-zinc-900 px-8 py-3 text-lg font-semibold text-white dark:bg-white dark:text-zinc-900"
+          className="cta cursor-pointer rounded-2xl px-10 py-4 text-lg font-extrabold tracking-wide uppercase transition-transform active:scale-[0.98]"
         >
           {s.end.newGame}
         </button>
@@ -259,22 +269,25 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       {mode === "room" && roomCode != null && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
-          <span>
-            {s.room.code}: <span className="font-bold tracking-widest">{roomCode}</span>
+        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm">
+          <span className="text-zinc-400">
+            {s.room.code}: <span className="font-bold tracking-widest text-white">{roomCode}</span>
           </span>
-          <span className="hidden text-zinc-500 sm:inline">{s.room.joinUrl}:</span>
-          <code className="max-w-full truncate rounded bg-zinc-100 px-2 py-0.5 text-xs dark:bg-zinc-800">
+          <span className="hidden text-zinc-600 sm:inline">{s.room.joinUrl}:</span>
+          <code className="max-w-full truncate rounded-lg border border-white/10 bg-black px-2 py-0.5 font-mono text-xs text-zinc-300">
             /card?code={roomCode}
           </code>
-          <button onClick={copyJoinUrl} className="rounded border border-zinc-300 px-2 py-0.5 text-xs dark:border-zinc-600">
+          <button
+            onClick={copyJoinUrl}
+            className="cursor-pointer rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
+          >
             {copied ? s.room.copied : s.room.copy}
           </button>
           <a
             href={`/card?code=${roomCode}`}
             target="_blank"
             rel="noreferrer"
-            className="rounded border border-zinc-300 px-2 py-0.5 text-xs dark:border-zinc-600"
+            className="rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
           >
             {s.room.openCard}
           </a>
@@ -285,6 +298,7 @@ export default function Home() {
         state={game}
         lang={lang}
         mode={mode}
+        showBoard={showBoard}
         onRoll={onRoll}
         onWin={onWin}
         onFail={onFail}
@@ -292,6 +306,40 @@ export default function Home() {
         onRevealSolo={onRevealSolo}
         onChangeWordSolo={onChangeWordSolo}
       />
+      <button
+        onClick={() => setConfirmEnd(true)}
+        className="fixed bottom-3 right-3 z-20 cursor-pointer rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-semibold text-zinc-400 backdrop-blur transition hover:border-white/40 hover:text-white"
+      >
+        {s.end.endGame}
+      </button>
+      {confirmEnd && (
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="panel w-full max-w-xs p-6 text-center shadow-2xl">
+            <p className="mb-5 text-white">{s.end.endGameConfirm}</p>
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => setConfirmEnd(false)}
+                className="cursor-pointer rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
+              >
+                {s.end.confirmNo}
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmEnd(false);
+                  void endGame();
+                }}
+                className="cta cursor-pointer rounded-xl px-4 py-2 text-sm font-bold uppercase tracking-wide"
+              >
+                {s.end.confirmYes}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -299,9 +347,9 @@ export default function Home() {
 function RoomErrorBanner({ kind, onDismiss }: { kind: "unavailable" | "generic"; onDismiss: () => void }) {
   const s = t("es");
   return (
-    <div className="fixed inset-x-4 bottom-4 z-20 flex items-center justify-between gap-3 rounded-lg bg-red-600 px-4 py-3 text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-4 z-20 flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-950/90 px-4 py-3 text-red-100 shadow-2xl backdrop-blur">
       <p className="text-sm">{kind === "unavailable" ? s.room.unavailable : s.setup.invalid}</p>
-      <button onClick={onDismiss} aria-label="close" className="text-lg leading-none">
+      <button onClick={onDismiss} aria-label="close" className="cursor-pointer text-lg leading-none transition hover:text-white">
         ×
       </button>
     </div>

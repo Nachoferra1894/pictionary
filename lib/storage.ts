@@ -84,9 +84,10 @@ export function clearRoomRef(): void {
   window.localStorage.removeItem(ROOM_REF_KEY);
 }
 
-/** UI preferences (language), kept across games. */
+/** UI preferences, kept across games. */
 export interface Prefs {
   lang: "es" | "en";
+  showBoard: boolean;
 }
 
 const PREFS_KEY = `pictionary:v${STATE_VERSION}:prefs`;
@@ -103,7 +104,7 @@ export function loadPrefs(): Prefs | null {
     if (raw == null) return null;
     const parsed = JSON.parse(raw) as Prefs;
     if (parsed?.lang !== "es" && parsed?.lang !== "en") return null;
-    return parsed;
+    return { lang: parsed.lang, showBoard: parsed.showBoard === true };
   } catch {
     return null;
   }

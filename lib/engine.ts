@@ -8,24 +8,25 @@ import {
 /**
  * Pure Pictionary game state machine.
  *
- * Turn flow (locked plan decisions):
+ * Turn flow (plan decisions, as adjusted during playtesting):
  * - Every team starts on the START square. A team's first turn draws the
  *   square the team stands on (no roll).
- * - After a correct guess the team rolls (1 die, or 2 dice summed) and moves;
- *   the square they land on is what they draw on their next turn.
+ * - The dice are rolled BEFORE drawing: every turn after a team's first
+ *   starts with a roll; the team moves and draws the square it lands on.
+ * - A winning team keeps the turn: it rolls and draws again until it fails
+ *   or reaches the max-consecutive-wins cap, which passes the turn.
  * - Salida ON: after a lost turn the team draws its current square (no roll).
- *   Salida OFF: after a lost turn the team rolls first and draws where it lands.
+ *   Salida OFF: the roll always happens (see above).
  * - Timer timeout = failed turn (salida rule applies).
  * - All Play squares: a rotating drawer draws (no team draws twice in a row),
  *   teams answer out loud, the drawer taps which team answered first; that
- *   team rolls and moves. Nobody answered = failed turn for the drawing team.
+ *   team wins the turn and keeps playing (it rolls at its next turn). Nobody
+ *   answered = failed turn for the drawing team.
  * - A team standing on FINISH must win a Todos Juegan word; when a team that
  *   is on FINISH wins an All Play word, the game ends and that team wins.
- * - maxConsecutiveWins caps how many turns in a row a team may win; when the
- *   cap is reached the team's streak resets and its next turn is passed.
  */
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export const MIN_TEAMS = 2;
 export const MAX_TEAMS = 4;
@@ -61,6 +62,8 @@ export interface TeamState {
   winStreak: number;
   /** Whether the team's previous turn was a loss (drives the salida rule). */
   lostLastTurn: boolean;
+  /** Whether the team has taken a turn yet (first turn draws without rolling). */
+  hasPlayed: boolean;
 }
 
 export type TurnPhase = "await-roll" | "await-draw-outcome" | "await-allplay-pick";
@@ -169,51 +172,52 @@ function assignSquareTurn(state: GameState, teamIdx: number): void {
   };
 }
 
-/** Start the turn for `teamIdx`, applying the salida rule when needed. */
+/**
+ * Start the turn for `teamIdx`. The dice are rolled before drawing on every
+ * turn except a team's first and (with salida ON) the turn right after a
+ * loss — those draw the square the team stands on.
+ */
 function startTurnFor(state: GameState, teamIdx: number): void {
   state.currentTeam = teamIdx;
   const team = state.teams[teamIdx];
-  if (team.lostLastTurn && !state.config.salida) {
-    // Salida OFF: every turn after a loss starts with a roll; draw where you land.
-    state.turn = {
-      team: teamIdx,
-      drawerTeam: teamIdx,
-      drawerPlayer: null,
-      phase: "await-roll",
-      square: null,
-      category: null,
-      word: null,
-      finishAP: false,
-      rollFor: "move-and-draw",
-    };
+  const noRoll = !team.hasPlayed || (state.config.salida && team.lostLastTurn);
+  team.hasPlayed = true;
+  if (noRoll) {
+    assignSquareTurn(state, teamIdx);
     return;
   }
-  // First turn of a team (and any turn after a win, and salida ON after a
-  // loss): draw the square the team stands on.
-  assignSquareTurn(state, teamIdx);
+  state.turn = {
+    team: teamIdx,
+    drawerTeam: teamIdx,
+    drawerPlayer: null,
+    phase: "await-roll",
+    square: null,
+    category: null,
+    word: null,
+    finishAP: false,
+    rollFor: "move-and-draw",
+  };
+}
+
+/** Begin the next turn for `teamIdx` (turn number ticks on every new turn). */
+function nextTurn(state: GameState, teamIdx: number): void {
+  state.turnNumber += 1;
+  startTurnFor(state, teamIdx);
 }
 
 /**
- * Pass the turn to the next team, skipping (and resetting) any team that has
- * reached the max-consecutive-wins cap.
+ * After the current team won: it keeps the turn until it reaches the
+ * max-consecutive-wins cap, which resets its streak and passes the turn.
  */
-function advance(state: GameState): void {
-  const n = state.teams.length;
+function continueOrPass(state: GameState): void {
   const cap = state.config.maxConsecutiveWins;
-  let next = (state.currentTeam + 1) % n;
-  if (cap != null) {
-    for (let k = 0; k < n; k++) {
-      const cand = (state.currentTeam + 1 + k) % n;
-      if (state.teams[cand].winStreak >= cap) {
-        state.teams[cand].winStreak = 0;
-      } else {
-        next = cand;
-        break;
-      }
-    }
+  const team = state.teams[state.currentTeam];
+  if (cap != null && team.winStreak >= cap) {
+    team.winStreak = 0;
+    nextTurn(state, (state.currentTeam + 1) % state.teams.length);
+  } else {
+    nextTurn(state, state.currentTeam);
   }
-  state.turnNumber += 1;
-  startTurnFor(state, next);
 }
 
 export function validateConfig(config: GameConfig): void {
@@ -260,6 +264,7 @@ export function createGame(config: GameConfig, teams: TeamState[]): GameState {
       position: START_INDEX,
       winStreak: 0,
       lostLastTurn: false,
+      hasPlayed: false,
     };
   });
 
@@ -327,9 +332,12 @@ function assertWordResolved(state: GameState): void {
   }
 }
 
-/** The current team won its draw. `rollValues` are the dice the team now rolls
- * to move forward (1 value with one die, 2 values summed with two dice). */
-export function winTurn(state: GameState, rollValues: number[]): void {
+/**
+ * The current team won its draw. Winning teams keep the turn: the same team
+ * rolls and draws again — unless it has reached the max-consecutive-wins
+ * cap, which resets its streak and passes the turn to the next team.
+ */
+export function winTurn(state: GameState): void {
   assertPlaying(state);
   if (state.turn.phase !== "await-draw-outcome") {
     throw new GameError("No drawable turn in progress");
@@ -338,8 +346,7 @@ export function winTurn(state: GameState, rollValues: number[]): void {
   const team = state.teams[state.turn.team];
   team.winStreak += 1;
   team.lostLastTurn = false;
-  moveTeam(team, checkRoll(state.config, rollValues));
-  advance(state);
+  continueOrPass(state);
 }
 
 /** The current turn failed (give-up or timer timeout); the salida rule applies. */
@@ -352,20 +359,17 @@ export function failTurn(state: GameState): void {
   const team = state.teams[state.turn.team];
   team.winStreak = 0;
   team.lostLastTurn = true;
-  advance(state);
+  nextTurn(state, (state.currentTeam + 1) % state.teams.length);
 }
 
 /**
  * All Play outcome: the drawer taps which team answered first. `null` means
  * nobody answered (failed turn for the drawing team). Otherwise the winning
- * team rolls and moves — unless it is parked on FINISH, in which case it has
- * won the required Todos Juegan and the game ends.
+ * team wins the turn and keeps playing — it moves when it rolls at the start
+ * of its next turn. A winner parked on FINISH has won the required Todos
+ * Juegan and the game ends.
  */
-export function allPlayPick(
-  state: GameState,
-  winnerTeam: number | null,
-  rollValues?: number[],
-): void {
+export function allPlayPick(state: GameState, winnerTeam: number | null): void {
   assertPlaying(state);
   if (state.turn.phase !== "await-allplay-pick") {
     throw new GameError("Not an All Play turn");
@@ -387,11 +391,11 @@ export function allPlayPick(
     state.winner = winnerTeam;
     return;
   }
-  if (rollValues != null) moveTeam(winner, checkRoll(state.config, rollValues));
-  advance(state);
+  state.currentTeam = winnerTeam;
+  continueOrPass(state);
 }
 
-/** Apply the salida-OFF roll that starts a turn after a lost turn. */
+/** Apply the roll that starts a turn: the team moves and draws where it lands. */
 export function applyRoll(state: GameState, values: number[]): void {
   assertPlaying(state);
   if (state.turn.phase !== "await-roll" || state.turn.rollFor !== "move-and-draw") {
