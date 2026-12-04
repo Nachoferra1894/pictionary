@@ -12,6 +12,7 @@ import {
   placeTeam,
   revealWord,
   resumePlacedTeams,
+  skipTurn,
   winTurn,
   type GameState,
 } from "@/lib/engine";
@@ -49,6 +50,7 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [showCanvas, setShowCanvas] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmSkip, setConfirmSkip] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   /** "thisisunsafe" placement mode: index of the next team to place. */
   const [placing, setPlacing] = useState<number | null>(null);
@@ -404,12 +406,21 @@ export default function Home() {
           </button>
         </div>
       )}
-      <button
-        onClick={() => setConfirmEnd(true)}
-        className="fixed bottom-3 right-3 z-20 cursor-pointer rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-semibold text-zinc-400 backdrop-blur transition hover:border-white/40 hover:text-white"
-      >
-        {s.end.endGame}
-      </button>
+      <div className="fixed bottom-3 right-3 z-20 flex gap-2">
+        <button
+          onClick={() => setConfirmSkip(true)}
+          disabled={game.turn.phase === "await-roll"}
+          className="cursor-pointer rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-semibold text-zinc-400 backdrop-blur transition hover:border-white/40 hover:text-white disabled:opacity-40"
+        >
+          {s.end.skipTurn}
+        </button>
+        <button
+          onClick={() => setConfirmEnd(true)}
+          className="cursor-pointer rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-semibold text-zinc-400 backdrop-blur transition hover:border-white/40 hover:text-white"
+        >
+          {s.end.endGame}
+        </button>
+      </div>
       {confirmEnd && (
         <div
           className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
@@ -433,6 +444,34 @@ export default function Home() {
                 className="cta cursor-pointer rounded-xl px-4 py-2 text-sm font-bold uppercase tracking-wide"
               >
                 {s.end.confirmYes}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmSkip && (
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="panel w-full max-w-xs p-6 text-center shadow-2xl">
+            <p className="mb-5 text-white">{s.end.skipTurnConfirm}</p>
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => setConfirmSkip(false)}
+                className="cursor-pointer rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:border-white/40 hover:text-white"
+              >
+                {s.end.confirmNo}
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmSkip(false);
+                  mutate((st) => skipTurn(st));
+                }}
+                className="cta cursor-pointer rounded-xl px-4 py-2 text-sm font-bold uppercase tracking-wide"
+              >
+                {s.end.skipYes}
               </button>
             </div>
           </div>

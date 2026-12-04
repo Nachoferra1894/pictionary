@@ -52,6 +52,7 @@ export interface Strings {
     rollFirst: string;
     roll: string;
     rollResult: string;
+    advance: string;
     correct: string;
     giveUp: string;
     timeLeft: string;
@@ -72,6 +73,9 @@ export interface Strings {
     eraser: string;
     undo: string;
     clear: string;
+    customColor: string;
+    wordWas: string;
+    continue: string;
   };
   card: {
     title: string;
@@ -94,6 +98,9 @@ export interface Strings {
     endGameConfirm: string;
     confirmYes: string;
     confirmNo: string;
+    skipTurn: string;
+    skipTurnConfirm: string;
+    skipYes: string;
   };
   room: {
     code: string;
@@ -159,6 +166,7 @@ const es: Strings = {
     rollFirst: "Tira el dado para saber tu casilla",
     roll: "Tirar dado",
     rollResult: "Resultado",
+    advance: "Avanzar",
     correct: "¡Acertaron!",
     giveUp: "Pasar turno",
     timeLeft: "Tiempo",
@@ -179,6 +187,9 @@ const es: Strings = {
     eraser: "Borrador",
     undo: "Deshacer",
     clear: "Limpiar",
+    customColor: "Color personalizado",
+    wordWas: "La palabra era:",
+    continue: "Continuar",
   },
   card: {
     title: "Tarjeta del dibujante",
@@ -201,6 +212,9 @@ const es: Strings = {
     endGameConfirm: "¿Terminar el juego? Se borrará la partida.",
     confirmYes: "Terminar",
     confirmNo: "Seguir jugando",
+    skipTurn: "Cambiar turno",
+    skipTurnConfirm: "¿Cambiar el turno? Pasará al siguiente equipo.",
+    skipYes: "Cambiar",
   },
   room: {
     code: "Código de sala",
@@ -266,6 +280,7 @@ const en: Strings = {
     rollFirst: "Roll the die to learn your square",
     roll: "Roll",
     rollResult: "Result",
+    advance: "Advance",
     correct: "Correct!",
     giveUp: "Pass turn",
     timeLeft: "Time",
@@ -286,6 +301,9 @@ const en: Strings = {
     eraser: "Eraser",
     undo: "Undo",
     clear: "Clear",
+    customColor: "Custom color",
+    wordWas: "The word was:",
+    continue: "Continue",
   },
   card: {
     title: "Drawer card",
@@ -308,6 +326,9 @@ const en: Strings = {
     endGameConfirm: "End the game? The match will be cleared.",
     confirmYes: "End it",
     confirmNo: "Keep playing",
+    skipTurn: "Skip turn",
+    skipTurnConfirm: "Skip this turn? It passes to the next team.",
+    skipYes: "Skip",
   },
   room: {
     code: "Room code",

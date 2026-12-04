@@ -30,9 +30,9 @@ export interface TurnScreenProps {
 
 type Stage = "gate" | "reveal" | "draw";
 
-/** Dice spin duration, then the rolled result stays visible before play resumes. */
+/** Dice spin duration; the result then waits for the "advance" tap so the
+ * group has time to move the pawn on the physical board before play resumes. */
 const SPIN_MS = 1500;
-const HOLD_MS = 2000;
 
 /** Category pill that mirrors the board square colors. */
 function CategoryChip({ category, prefix, lang }: { category: Category; prefix?: string; lang: Lang }) {
@@ -94,13 +94,6 @@ export function TurnScreen(props: TurnScreenProps) {
       setDiceView({ values, spinning: true });
       timersRef.current.push(
         setTimeout(() => setDiceView({ values, spinning: false }), SPIN_MS),
-        setTimeout(() => {
-          setDiceView(null);
-          props.onRoll(values);
-          // Solo: the rolled turn's word is not on the device yet — reveal it.
-          if (mode === "solo") props.onRevealSolo();
-          setStage(mode === "solo" ? "reveal" : "draw");
-        }, SPIN_MS + HOLD_MS),
       );
     } else if (mode === "solo") {
       props.onRevealSolo();
@@ -108,6 +101,17 @@ export function TurnScreen(props: TurnScreenProps) {
     } else {
       setStage("draw");
     }
+  }
+
+  /** "Advance" tap on the dice overlay: the group moved the pawn, move on. */
+  function advanceFromRoll() {
+    if (diceView == null || diceView.spinning) return;
+    const values = diceView.values;
+    setDiceView(null);
+    props.onRoll(values);
+    // Solo: the rolled turn's word is not on the device yet — reveal it.
+    if (mode === "solo") props.onRevealSolo();
+    setStage(mode === "solo" ? "reveal" : "draw");
   }
 
   // --- Gate: pass screen (solo) / turn start (room); roll happens here ---
@@ -157,9 +161,17 @@ export function TurnScreen(props: TurnScreenProps) {
           >
             <Dice count={state.config.diceCount} values={diceView.values} spinning={diceView.spinning} />
             {!diceView.spinning && (
-              <p className="text-lg font-extrabold tracking-wide uppercase text-white">
-                {s.turn.rollResult}: {diceView.values.reduce((a, b) => a + b, 0)}
-              </p>
+              <>
+                <p className="text-lg font-extrabold tracking-wide uppercase text-white">
+                  {s.turn.rollResult}: {diceView.values.reduce((a, b) => a + b, 0)}
+                </p>
+                <button
+                  onClick={advanceFromRoll}
+                  className="cta cursor-pointer rounded-2xl px-10 py-4 text-lg font-extrabold tracking-wide uppercase transition-transform active:scale-[0.98]"
+                >
+                  {s.turn.advance}
+                </button>
+              </>
             )}
           </div>
         )}
@@ -171,11 +183,7 @@ export function TurnScreen(props: TurnScreenProps) {
   if (stage === "reveal") {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-8 p-6 text-center">
-        <CategoryChip
-          category={turn.category ?? "allPlay"}
-          prefix={turn.finishAP ? s.turn.allPlay : undefined}
-          lang={lang}
-        />
+        <CategoryChip category={turn.category ?? "allPlay"} lang={lang} />
         <h1 className="max-w-full break-words text-5xl font-black tracking-tight uppercase">{turn.word}</h1>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
@@ -235,23 +243,42 @@ function ActiveTurn({ state, lang, mode, showCanvas, onWin, onFail, onPick }: Tu
   const [remaining, setRemaining] = useState(state.config.timerSeconds);
   const [expired, setExpired] = useState(false);
   const expiredRef = useRef(false);
+  /** Set when the turn is resolved: solo first shows "the word was…", then
+   * the stored resolver applies the outcome (win / fail / all-play pick). */
+  const [outcome, setOutcome] = useState<{ win: boolean; apply: () => void } | null>(null);
+
+  // Latest turn word / fail handler for the timer callback (refs, not deps:
+  // the interval is created once per turn and fires the timeout at most once).
+  const wordRef = useRef(turn.word);
+  const onFailRef = useRef(onFail);
+  const remainingRef = useRef(state.config.timerSeconds);
+  useEffect(() => {
+    wordRef.current = turn.word;
+    onFailRef.current = onFail;
+  });
 
   useEffect(() => {
     const id = setInterval(() => {
-      setRemaining((prev) => Math.max(0, prev - 1));
+      remainingRef.current = Math.max(0, remainingRef.current - 1);
+      setRemaining(remainingRef.current);
+      if (remainingRef.current === 0 && !expiredRef.current) {
+        expiredRef.current = true;
+        setExpired(true);
+        // Timeout = failed turn (salida rule applies). Solo: show the word first.
+        if (wordRef.current != null) setOutcome({ win: false, apply: () => onFailRef.current() });
+        else onFailRef.current();
+      }
     }, 1000);
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    if (remaining === 0 && !expiredRef.current) {
-      expiredRef.current = true;
-      setExpired(true);
-      onFail(); // timeout = failed turn (salida rule applies)
-    }
-    // Fires once per turn when the countdown reaches zero.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining]);
+  /** Win/pass tapped: solo shows "the word was…" first, then resolves.
+   * `apply` defaults to the plain win/fail resolution. */
+  function resolve(win: boolean, apply?: () => void) {
+    const act = apply ?? (win ? onWin : onFail);
+    if (turn.word != null) setOutcome({ win, apply: act });
+    else act();
+  }
 
   const warning = remaining <= 10;
 
@@ -294,14 +321,14 @@ function ActiveTurn({ state, lang, mode, showCanvas, onWin, onFail, onPick }: Tu
       {turn.phase === "await-draw-outcome" ? (
         <div className="flex gap-3">
           <button
-            onClick={onWin}
+            onClick={() => resolve(true)}
             disabled={expired}
             className="flex-1 cursor-pointer rounded-2xl bg-[#36b373] py-4 text-lg font-extrabold tracking-wide uppercase text-black shadow-[0_8px_28px_rgba(54,179,115,0.3)] transition-transform active:scale-[0.98] hover:bg-[#43c983] disabled:opacity-40 disabled:shadow-none"
           >
             {s.turn.correct}
           </button>
           <button
-            onClick={onFail}
+            onClick={() => resolve(false)}
             disabled={expired}
             className="flex-1 cursor-pointer rounded-2xl border border-white/15 py-4 font-semibold text-zinc-300 uppercase tracking-wide transition hover:border-white/40 hover:text-white disabled:opacity-40"
           >
@@ -315,8 +342,8 @@ function ActiveTurn({ state, lang, mode, showCanvas, onWin, onFail, onPick }: Tu
             {state.teams.map((tm, i) => (
               <button
                 key={i}
-                onClick={() => onPick(i)}
-                disabled={expired}
+                onClick={() => resolve(true, () => onPick(i))}
+                disabled={expired || outcome != null}
                 className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 py-3.5 font-semibold text-white transition hover:bg-white/10 disabled:opacity-40"
                 style={{ boxShadow: `inset 3px 0 0 ${tm.color}` }}
               >
@@ -326,11 +353,34 @@ function ActiveTurn({ state, lang, mode, showCanvas, onWin, onFail, onPick }: Tu
             ))}
           </div>
           <button
-            onClick={() => onPick(null)}
-            disabled={expired}
+            onClick={() => resolve(false, () => onPick(null))}
+            disabled={expired || outcome != null}
             className="cursor-pointer rounded-xl border border-white/10 py-2.5 text-sm font-semibold text-zinc-400 transition hover:border-white/30 hover:text-white disabled:opacity-40"
           >
             {s.turn.nobody}
+          </button>
+        </div>
+      )}
+
+      {outcome != null && (
+        <div
+          className="fixed inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-black/85 p-6 text-center backdrop-blur-sm"
+          role="alert"
+        >
+          <span
+            className={`eyebrow ${outcome.win ? "text-emerald-400" : "text-zinc-400"}`}
+          >
+            {outcome.win ? s.turn.correct : expired ? s.turn.timeUp : s.turn.turnPassed}
+          </span>
+          <p className="text-zinc-300">{s.turn.wordWas}</p>
+          <h2 className="max-w-full break-words text-4xl font-black tracking-tight text-white uppercase sm:text-5xl">
+            {turn.word}
+          </h2>
+          <button
+            onClick={outcome.apply}
+            className="cta cursor-pointer rounded-2xl px-10 py-4 text-lg font-extrabold tracking-wide uppercase transition-transform active:scale-[0.98]"
+          >
+            {s.turn.continue}
           </button>
         </div>
       )}

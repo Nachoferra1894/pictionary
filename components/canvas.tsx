@@ -34,6 +34,7 @@ export function DrawCanvas({ lang }: { lang: Lang }) {
   const [size, setSize] = useState(SIZES[1]);
   const [erasing, setErasing] = useState(false);
   const [strokeCount, setStrokeCount] = useState(0);
+  const isCustomColor = !(COLORS as readonly string[]).includes(color);
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -135,6 +136,28 @@ export function DrawCanvas({ lang }: { lang: Lang }) {
             style={{ backgroundColor: c }}
           />
         ))}
+        <label
+          className={`relative h-8 w-8 cursor-pointer rounded-full border-2 transition ${
+            isCustomColor
+              ? "scale-110 border-white shadow-[0_0_12px_rgba(255,255,255,0.35)]"
+              : "border-white/20 hover:border-white/60"
+          }`}
+          style={{
+            background:
+              "conic-gradient(#f43f5e, #f59e0b, #a3e635, #06b6d4, #6366f1, #d946ef, #f43f5e)",
+          }}
+        >
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => {
+              setColor(e.target.value);
+              setErasing(false);
+            }}
+            aria-label={s.turn.customColor}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
         <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
         {SIZES.map((sz) => (
           <button

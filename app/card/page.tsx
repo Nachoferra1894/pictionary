@@ -174,7 +174,6 @@ function CardClient() {
                           : "#f4501e",
               }}
             >
-              {view.finishAP ? `${s.turn.allPlay} · ` : ""}
               {s.categories[view.category]}
             </span>
           )}

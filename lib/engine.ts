@@ -367,6 +367,19 @@ export function failTurn(state: GameState): void {
 }
 
 /**
+ * Manual turn change (the "Cambiar turno" rescue button): pass the turn to
+ * the next team without applying the salida penalty or touching the win
+ * streak — a neutral fix for play mistakes. Not allowed before the roll.
+ */
+export function skipTurn(state: GameState): void {
+  assertPlaying(state);
+  if (state.turn.phase === "await-roll") {
+    throw new GameError("Cannot skip before rolling");
+  }
+  nextTurn(state, (state.currentTeam + 1) % state.teams.length);
+}
+
+/**
  * All Play outcome: the drawer taps which team answered first. `null` means
  * nobody answered (failed turn for the drawing team). Otherwise the winning
  * team wins the turn and keeps playing — it moves when it rolls at the start

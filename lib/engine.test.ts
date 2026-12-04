@@ -21,6 +21,7 @@ import {
   revealWord,
   resumePlacedTeams,
   rollDice,
+  skipTurn,
   winTurn,
   type GameConfig,
   type GameState,
@@ -238,6 +239,29 @@ describe("turn flow", () => {
     applyRoll(state, [1]); // roll before drawing
     failTurn(state); // a timeout can hit without a local word
     expect(state.turn.team).toBe(1);
+  });
+
+  it("skipTurn passes the turn without the salida penalty or streak changes", () => {
+    const state = twoTeams({ salida: true });
+    fail(state); // team 0 loses: imprisoned, team 1 plays
+    win(state); // team 1 wins its first turn and keeps the turn
+    expect(state.teams[1].winStreak).toBe(1);
+    applyRoll(state, [3]); // roll before drawing
+    skipTurn(state); // manual rescue pass
+    expect(state.currentTeam).toBe(0);
+    // No salida penalty for team 1 (streak and flags untouched), and team 0
+    // keeps its salida imprisonment (it redraws its square without rolling).
+    expect(state.turn.phase).toBe("await-draw-outcome");
+    expect(state.turn.team).toBe(0);
+    expect(state.teams[1].winStreak).toBe(1);
+    expect(state.teams[1].lostLastTurn).toBe(false);
+  });
+
+  it("skipTurn is not allowed while awaiting the roll", () => {
+    const state = twoTeams();
+    win(state); // winner keeps the turn and rolls first
+    expect(state.turn.phase).toBe("await-roll");
+    expect(() => skipTurn(state)).toThrow(GameError);
   });
 
   it("rotates the drawer through each team's players", () => {
